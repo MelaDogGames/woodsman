@@ -25,7 +25,7 @@ Do not Pull Request if it's not thoroughly tested, and already flexible.  I will
 Use AI responsibly, and be honest!
 
 # Dependencies
-Most dependencies are pulled with git submodule update --recursive in here, but some are either no-brainers, or too big to deal with:
+Most dependencies are pulled with `git submodule update --recursive` in here, but some are either no-brainers, or too big to deal with:
 
 - CMake
 - Git
