@@ -1,0 +1,9 @@
+[submodule "c64loader"]
+	path = c64loader
+	url = https://github.com/cadaver/c64loader
+[submodule "dasm"]
+	path = dasm
+	url = https://github.com/dasm-assembler/dasm
+[submodule "exomizer"]
+	path = exomizer
+	url = https://github.com/U007D/exomizer

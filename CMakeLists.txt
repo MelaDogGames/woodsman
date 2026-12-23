@@ -1,0 +1,143 @@
+cmake_minimum_required(VERSION 3.16)
+include(ExternalProject)
+
+project(c64_project LANGUAGES C)
+
+# Build DASM directly from the git submodule's C sources
+set(DASM_DIR "${CMAKE_CURRENT_SOURCE_DIR}/dasm")
+set(DASM_BIN "${DASM_DIR}/src/dasm${CMAKE_EXECUTABLE_SUFFIX}")
+
+# Extract the directory where your C compiler (gcc/clang) lives, since make is usually right next to it
+get_filename_component(COMPILER_BIN_DIR "${CMAKE_C_COMPILER}" DIRECTORY)
+
+find_program(MAKE_EXE
+    NAMES make mingw32-make
+    REQUIRED
+)
+
+# Build DASM via its own Makefile in-place (or copy binary out)
+ExternalProject_Add(dasm_build
+    SOURCE_DIR "${DASM_DIR}"
+    CONFIGURE_COMMAND ""
+    BUILD_COMMAND ${MAKE_EXE} -C "${DASM_DIR}/src"
+    INSTALL_COMMAND ""
+    BUILD_BYPRODUCTS "${DASM_BIN}"
+)
+
+# Helper function to assemble a .s file with DASM
+# Defaults to format 1 (standard C64 PRG with 2-byte load address header).
+# Pass FORMAT 3 if you want a raw binary without a load address header.
+function(add_dasm_target TARGET_NAME SOURCE_FILE OUTPUT_FILE)
+    cmake_parse_arguments(ARG "" "FORMAT" "DEPENDS" ${ARGN})
+    if(NOT ARG_FORMAT)
+        set(ARG_FORMAT 1)
+    endif()
+
+    set(OUT_PATH "${CMAKE_CURRENT_BINARY_DIR}/${OUTPUT_FILE}")
+
+    add_custom_command(
+        OUTPUT "${OUT_PATH}"
+        COMMAND "${DASM_BIN}" "${CMAKE_CURRENT_SOURCE_DIR}/${SOURCE_FILE}"
+                "-f${ARG_FORMAT}"
+                "-o${OUT_PATH}"
+                "-I${CMAKE_CURRENT_SOURCE_DIR}/src"
+        DEPENDS "${DASM_BIN}" "${CMAKE_CURRENT_SOURCE_DIR}/${SOURCE_FILE}" ${ARG_DEPENDS}
+        COMMENT "Assembling ${SOURCE_FILE} -> ${OUTPUT_FILE}"
+        VERBATIM
+    )
+
+    add_custom_target(${TARGET_NAME} ALL DEPENDS "${OUT_PATH}")
+    add_dependencies(${TARGET_NAME} dasm_build)
+endfunction()
+
+# Assemble loader.s and main.s
+add_dasm_target(build_loader "loader/loader.s" "loader.prg" FORMAT 1)
+add_dasm_target(build_main   "loader/main.s"   "main.prg"   FORMAT 1)
+
+find_program(LLVM_MOS_CLANG 
+    NAMES mos-c64-clang.bat mos-c64-clang.exe most-c64-clang
+    REQUIRED
+)
+
+set(EXOMIZER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/exomizer")
+set(EXOMIZER_EXE "${EXOMIZER_DIR}/src/exomizer${CMAKE_EXECUTABLE_SUFFIX}")
+
+ExternalProject_Add(exomizer_build
+    SOURCE_DIR "${EXOMIZER_DIR}"
+    CONFIGURE_COMMAND ""
+    BUILD_COMMAND ${MAKE_EXE} -C "${EXOMIZER_DIR}/src" "CFLAGS=-O2"
+    INSTALL_COMMAND ""
+    BUILD_BYPRODUCTS "${EXOMIZER_EXE}"
+)
+
+set(GAME_SRC     "${CMAKE_CURRENT_SOURCE_DIR}/game/main.c")
+set(GAME_RAW_PRG "${CMAKE_CURRENT_BINARY_DIR}/game.prg")
+set(GAME_02_PRG  "${CMAKE_CURRENT_BINARY_DIR}/02.prg")
+
+# Compile game/main.c with llvm-mos (capping C stack at $BFFF below the $C000 loader)
+add_custom_command(
+    OUTPUT "${GAME_RAW_PRG}"
+    COMMAND "${LLVM_MOS_CLANG}"
+            -Os
+            -flto
+            -mreserve-zp=16 # Room needed on Covert Bitops Loader
+            -Wl,--defsym=__stack=0xBFFF
+            "${GAME_SRC}"
+            -o "${GAME_RAW_PRG}"
+    DEPENDS "${GAME_SRC}"
+    COMMENT "Compiling game/main.c with llvm-mos"
+    VERBATIM
+)
+
+# Crunch game.prg with Exomizer raw for LoadExomizer3Raw -> 02.prg
+# Note: (-B) brief output, (-c) disable literal sequences, (-P0) encoding bit lengths required by loadexomizer3.s, and (-M256) cap sequence to 256 bytes
+add_custom_command(
+    OUTPUT "${GAME_02_PRG}"
+    COMMAND "${EXOMIZER_EXE}" raw -B -T4 -M256 -P-32 "${GAME_RAW_PRG}" -o "${GAME_02_PRG}" 
+    DEPENDS "${EXOMIZER_EXE}" "${GAME_RAW_PRG}"
+    COMMENT "Crunching game.prg -> 02.prg with Exomizer"
+    VERBATIM
+)
+
+add_custom_target(build_game ALL DEPENDS "${GAME_02_PRG}")
+add_dependencies(build_game exomizer_build)
+
+find_program(C1541_EXE NAMES c1541 REQUIRED)
+find_program(PETCAT_EXE NAMES petcat REQUIRED)
+
+set(LOADER_PRG         "${CMAKE_CURRENT_BINARY_DIR}/loader.prg")
+set(LOADER_01          "${CMAKE_CURRENT_BINARY_DIR}/01.prg")
+set(MAIN_PRG           "${CMAKE_CURRENT_BINARY_DIR}/main.prg")
+set(DISK_IMAGE         "${CMAKE_CURRENT_BINARY_DIR}/woodsman.d64")
+set(LOADER_LICENSE_SRC "${CMAKE_CURRENT_SOURCE_DIR}/c64loader/README.md")
+set(LOADER_LICENSE_DST "${CMAKE_CURRENT_BINARY_DIR}/LICENSE-c64loader.txt")
+set(LOADER_LICENSE_BAS "${CMAKE_CURRENT_BINARY_DIR}/license.bas")
+set(LOADER_LICENSE_PRG "${CMAKE_CURRENT_BINARY_DIR}/license.prg")
+
+add_custom_command(
+    OUTPUT "${DISK_IMAGE}" "${LOADER_LICENSE_DST}"
+    # Copy/rename loader.prg -> 01.prg
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${LOADER_PRG}" "${LOADER_01}"
+    # Extract MIT license from README.md into plain-text and BASIC source
+    COMMAND "${CMAKE_COMMAND}"
+            "-DSRC=${LOADER_LICENSE_SRC}"
+            "-DTXT_DST=${LOADER_LICENSE_DST}"
+            "-DBAS_DST=${LOADER_LICENSE_BAS}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/to_petscii.cmake"
+    # Tokenize BASIC listing into a real C64 PRG using VICE's petcat
+    COMMAND "${PETCAT_EXE}" -w2 -o "${LOADER_LICENSE_PRG}" -- "${LOADER_LICENSE_BAS}"
+    # Format D64: write main (topmost), 01, and license (PRG)
+    COMMAND "${C1541_EXE}"
+            -format "woodsman,01" d64 "${DISK_IMAGE}"
+            -write "${MAIN_PRG}" "main"
+            -write "${LOADER_01}" "01"
+            -write "${GAME_02_PRG}" "02"
+            -write "${LOADER_LICENSE_PRG}" "license"
+    DEPENDS "${LOADER_PRG}" "${MAIN_PRG}" "${GAME_02_PRG}" "${LOADER_LICENSE_SRC}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/to_petscii.cmake"
+    COMMENT "Creating ${DISK_IMAGE} with runnable BASIC license PRG"
+    VERBATIM
+)
+
+add_custom_target(build_d64 ALL DEPENDS "${DISK_IMAGE}" "${LOADER_LICENSE_DST}")
+add_dependencies(build_d64 build_loader build_main)
+
