@@ -3,30 +3,27 @@ include(ExternalProject)
 
 project(c64_project LANGUAGES C)
 
-# Build DASM directly from the git submodule's C sources
-set(DASM_DIR "${CMAKE_CURRENT_SOURCE_DIR}/dasm")
-set(DASM_BIN "${DASM_DIR}/src/dasm${CMAKE_EXECUTABLE_SUFFIX}")
-
-# Extract the directory where your C compiler (gcc/clang) lives, since make is usually right next to it
-get_filename_component(COMPILER_BIN_DIR "${CMAKE_C_COMPILER}" DIRECTORY)
+# Point to the submodule, but place the output binary in the CMake build folder
+set(DASM_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/dasm")
+set(DASM_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/dasm_out")
+set(DASM_BIN "${DASM_BUILD_DIR}/src/dasm${CMAKE_EXECUTABLE_SUFFIX}")
 
 find_program(MAKE_EXE
     NAMES make mingw32-make
     REQUIRED
 )
 
-# Build DASM via its own Makefile in-place (or copy binary out)
+# Copy DASM sources to the build directory and compile there so the submodule stays clean
 ExternalProject_Add(dasm_build
-    SOURCE_DIR "${DASM_DIR}"
-    CONFIGURE_COMMAND ""
-    BUILD_COMMAND ${MAKE_EXE} -C "${DASM_DIR}/src"
+    SOURCE_DIR "${DASM_SRC_DIR}"
+    BINARY_DIR "${DASM_BUILD_DIR}"
+    CONFIGURE_COMMAND ${CMAKE_COMMAND} -E copy_directory "${DASM_SRC_DIR}" "${DASM_BUILD_DIR}"
+    BUILD_COMMAND ${MAKE_EXE} -C "${DASM_BUILD_DIR}/src" CC=${CMAKE_C_COMPILER}
     INSTALL_COMMAND ""
     BUILD_BYPRODUCTS "${DASM_BIN}"
 )
 
 # Helper function to assemble a .s file with DASM
-# Defaults to format 1 (standard C64 PRG with 2-byte load address header).
-# Pass FORMAT 3 if you want a raw binary without a load address header.
 function(add_dasm_target TARGET_NAME SOURCE_FILE OUTPUT_FILE)
     cmake_parse_arguments(ARG "" "FORMAT" "DEPENDS" ${ARGN})
     if(NOT ARG_FORMAT)
@@ -54,20 +51,24 @@ endfunction()
 add_dasm_target(build_loader "loader/loader.s" "loader.prg" FORMAT 1)
 add_dasm_target(build_main   "loader/main.s"   "main.prg"   FORMAT 1)
 
-find_program(LLVM_MOS_CLANG 
-    NAMES mos-c64-clang.bat mos-c64-clang.exe most-c64-clang
-    REQUIRED
-)
+# Point to the submodule, but place the output binary in the CMake build folder
+set(EXOMIZER_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/exomizer")
+set(EXOMIZER_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/exomizer_out")
+set(EXOMIZER_EXE "${EXOMIZER_BUILD_DIR}/src/exomizer${CMAKE_EXECUTABLE_SUFFIX}")
 
-set(EXOMIZER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/exomizer")
-set(EXOMIZER_EXE "${EXOMIZER_DIR}/src/exomizer${CMAKE_EXECUTABLE_SUFFIX}")
-
+# Copy Exomizer sources to the build directory and compile there
 ExternalProject_Add(exomizer_build
-    SOURCE_DIR "${EXOMIZER_DIR}"
-    CONFIGURE_COMMAND ""
-    BUILD_COMMAND ${MAKE_EXE} -C "${EXOMIZER_DIR}/src" "CFLAGS=-O2"
+    SOURCE_DIR "${EXOMIZER_SRC_DIR}"
+    BINARY_DIR "${EXOMIZER_BUILD_DIR}"
+    CONFIGURE_COMMAND ${CMAKE_COMMAND} -E copy_directory "${EXOMIZER_SRC_DIR}" "${EXOMIZER_BUILD_DIR}"
+    BUILD_COMMAND ${MAKE_EXE} -C "${EXOMIZER_BUILD_DIR}/src" CC=${CMAKE_C_COMPILER} "CFLAGS=-O2"
     INSTALL_COMMAND ""
     BUILD_BYPRODUCTS "${EXOMIZER_EXE}"
+)
+
+find_program(LLVM_MOS_CLANG 
+    NAMES mos-c64-clang.bat mos-c64-clang.exe mos-c64-clang
+    REQUIRED
 )
 
 set(GAME_SRC     "${CMAKE_CURRENT_SOURCE_DIR}/game/main.c")
