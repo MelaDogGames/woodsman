@@ -40,7 +40,7 @@ function(add_dasm_target TARGET_NAME SOURCE_FILE OUTPUT_FILE)
         COMMAND "${DASM_BIN}" "${CMAKE_CURRENT_SOURCE_DIR}/${SOURCE_FILE}"
                 "-f${ARG_FORMAT}"
                 "-o${OUT_PATH}"
-                "-I${CMAKE_CURRENT_SOURCE_DIR}/src"
+                "-I${CMAKE_CURRENT_SOURCE_DIR}/loader"
         DEPENDS "${DASM_BIN}" "${CMAKE_CURRENT_SOURCE_DIR}/${SOURCE_FILE}" ${ARG_DEPENDS}
         COMMENT "Assembling ${SOURCE_FILE} -> ${OUTPUT_FILE}"
         VERBATIM
@@ -80,12 +80,11 @@ add_custom_command(
     COMMAND "${LLVM_MOS_CLANG}"
             -Os
             -flto
-            -mreserve-zp=16 # Room needed on Covert Bitops Loader
-            -Wl,--defsym=__stack=0xBFFF
+            -T "${CMAKE_SOURCE_DIR}/game/link.ld"
             "${GAME_SRC}"
             -o "${GAME_RAW_PRG}"
-    DEPENDS "${GAME_SRC}"
-    COMMENT "Compiling game/main.c with llvm-mos"
+    DEPENDS "${GAME_SRC}" "${CMAKE_SOURCE_DIR}/game/link.ld"
+    COMMENT "Compiling game/ with llvm-mos"
     VERBATIM
 )
 
@@ -93,7 +92,7 @@ add_custom_command(
 # Note: (-B) brief output, (-c) disable literal sequences, (-P0) encoding bit lengths required by loadexomizer3.s, and (-M256) cap sequence to 256 bytes
 add_custom_command(
     OUTPUT "${GAME_02_PRG}"
-    COMMAND "${EXOMIZER_EXE}" raw -B -T4 -M256 -P-32 "${GAME_RAW_PRG}" -o "${GAME_02_PRG}" 
+    COMMAND "${EXOMIZER_EXE}" raw -B -T4 -M256 -P-32 -c "${GAME_RAW_PRG}" -o "${GAME_02_PRG}"
     DEPENDS "${EXOMIZER_EXE}" "${GAME_RAW_PRG}"
     COMMENT "Crunching game.prg -> 02.prg with Exomizer"
     VERBATIM
@@ -111,14 +110,18 @@ set(MAIN_PRG           "${CMAKE_CURRENT_BINARY_DIR}/main.prg")
 set(DISK_IMAGE         "${CMAKE_CURRENT_BINARY_DIR}/woodsman.d64")
 set(LOADER_LICENSE_SRC "${CMAKE_CURRENT_SOURCE_DIR}/c64loader/README.md")
 set(LOADER_LICENSE_DST "${CMAKE_CURRENT_BINARY_DIR}/LICENSE-c64loader.txt")
-set(LOADER_LICENSE_BAS "${CMAKE_CURRENT_BINARY_DIR}/license.bas")
-set(LOADER_LICENSE_PRG "${CMAKE_CURRENT_BINARY_DIR}/license.prg")
+set(LOADER_LICENSE_BAS "${CMAKE_CURRENT_BINARY_DIR}/loadlicense.bas")
+set(LOADER_LICENSE_PRG "${CMAKE_CURRENT_BINARY_DIR}/loadlicense.prg")
+set(LICENSE_SRC        "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
+set(LICENSE_DST        "${CMAKE_CURRENT_BINARY_DIR}/LICENSE.txt")
+set(LICENSE_BAS        "${CMAKE_CURRENT_BINARY_DIR}/license.bas")
+set(LICENSE_PRG        "${CMAKE_CURRENT_BINARY_DIR}/license.prg")
 
 add_custom_command(
     OUTPUT "${DISK_IMAGE}" "${LOADER_LICENSE_DST}"
     # Copy/rename loader.prg -> 01.prg
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${LOADER_PRG}" "${LOADER_01}"
-    # Extract MIT license from README.md into plain-text and BASIC source
+    # Extract MIT license from c64loader/README.md into plain-text and BASIC source
     COMMAND "${CMAKE_COMMAND}"
             "-DSRC=${LOADER_LICENSE_SRC}"
             "-DTXT_DST=${LOADER_LICENSE_DST}"
@@ -126,18 +129,27 @@ add_custom_command(
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/to_petscii.cmake"
     # Tokenize BASIC listing into a real C64 PRG using VICE's petcat
     COMMAND "${PETCAT_EXE}" -w2 -o "${LOADER_LICENSE_PRG}" -- "${LOADER_LICENSE_BAS}"
+    # Extract MIT license from our README.md into plain-text and BASIC source
+    COMMAND "${CMAKE_COMMAND}"
+            "-DSRC=${LICENSE_SRC}"
+            "-DTXT_DST=${LICENSE_DST}"
+            "-DBAS_DST=${LICENSE_BAS}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/to_petscii.cmake"
+    # Tokenize BASIC listing into a real C64 PRG using VICE's petcat
+    COMMAND "${PETCAT_EXE}" -w2 -o "${LICENSE_PRG}" -- "${LICENSE_BAS}"
     # Format D64: write main (topmost), 01, and license (PRG)
     COMMAND "${C1541_EXE}"
             -format "woodsman,01" d64 "${DISK_IMAGE}"
             -write "${MAIN_PRG}" "main"
             -write "${LOADER_01}" "01"
             -write "${GAME_02_PRG}" "02"
-            -write "${LOADER_LICENSE_PRG}" "license"
-    DEPENDS "${LOADER_PRG}" "${MAIN_PRG}" "${GAME_02_PRG}" "${LOADER_LICENSE_SRC}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/to_petscii.cmake"
-    COMMENT "Creating ${DISK_IMAGE} with runnable BASIC license PRG"
+            -write "${LOADER_LICENSE_PRG}" "loadlicense"
+            -write "${LICENSE_PRG}" "license"
+    DEPENDS "${LOADER_PRG}" "${GAME_02_PRG}" "${LOADER_LICENSE_SRC}" "${LICENSE_SRC}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/to_petscii.cmake"
+    COMMENT "Creating ${DISK_IMAGE} with runnable BASIC license PRGs"
     VERBATIM
 )
 
 add_custom_target(build_d64 ALL DEPENDS "${DISK_IMAGE}" "${LOADER_LICENSE_DST}")
-add_dependencies(build_d64 build_loader build_main)
+add_dependencies(build_d64 build_loader)
 
