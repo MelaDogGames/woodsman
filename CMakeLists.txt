@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 include(ExternalProject)
 
+#set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+
 project(c64_project LANGUAGES C)
 
 # Point to the submodule, but place the output binary in the CMake build folder
@@ -71,7 +73,17 @@ find_program(LLVM_MOS_CLANG
     REQUIRED
 )
 
-set(GAME_SRC     "${CMAKE_CURRENT_SOURCE_DIR}/game/main.c")
+set(GAME_SRC     
+    "${CMAKE_CURRENT_SOURCE_DIR}/game/main.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/wrapper/test_c64.c"
+)
+set(GAME_INC_DIRS
+    "${CMAKE_CURRENT_SOURCE_DIR}/game"
+    "${CMAKE_CURRENT_SOURCE_DIR}/wrapper"
+)
+set(GAME_INC_FLAGS ${GAME_INC_DIRS})
+list(TRANSFORM GAME_INC_FLAGS PREPEND -I)
+
 set(GAME_RAW_PRG "${CMAKE_CURRENT_BINARY_DIR}/game.prg")
 set(GAME_02_PRG  "${CMAKE_CURRENT_BINARY_DIR}/02.prg")
 
@@ -79,10 +91,13 @@ set(GAME_02_PRG  "${CMAKE_CURRENT_BINARY_DIR}/02.prg")
 add_custom_command(
     OUTPUT "${GAME_RAW_PRG}"
     COMMAND "${LLVM_MOS_CLANG}"
+            -DNDEBUG
+            -Wl,--strip-all
             -Os
             -flto
+            ${GAME_INC_FLAGS}
             -T "${CMAKE_SOURCE_DIR}/game/link.ld"
-            "${GAME_SRC}"
+            ${GAME_SRC}
             -o "${GAME_RAW_PRG}"
     DEPENDS "${GAME_SRC}" "${CMAKE_SOURCE_DIR}/game/link.ld"
     COMMENT "Compiling game/ with llvm-mos"
@@ -154,3 +169,24 @@ add_custom_command(
 add_custom_target(build_d64 ALL DEPENDS "${DISK_IMAGE}" "${LOADER_LICENSE_DST}")
 add_dependencies(build_d64 build_loader)
 
+# And now, the Raylib build.
+
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(PLATFORM "Desktop" CACHE STRING "" FORCE)
+
+add_subdirectory(raylib)
+
+add_executable(c64_project 
+    "game/main.c"
+    "wrapper/test_raylib.c"
+)
+
+target_compile_definitions(c64_project PRIVATE PLATFORM_RAYLIB)
+target_include_directories(c64_project PRIVATE game wrapper)
+target_link_libraries(c64_project PRIVATE raylib)
+
+# Just in case
+if(APPLE)
+    target_link_libraries(game_pc PRIVATE "-framework IOKit" "-framework Cocoa" "-framework OpenGL")
+endif()

@@ -7,3 +7,6 @@
 [submodule "exomizer"]
 	path = exomizer
 	url = https://github.com/U007D/exomizer
+[submodule "raylib"]
+	path = raylib
+	url = https://github.com/raysan5/raylib
