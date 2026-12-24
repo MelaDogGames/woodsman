@@ -1,23 +1,6 @@
 #include "wrapper.h"
 #include "raylib.h"
 
-#define C64_BLACK             0x00
-#define C64_WHITE             0x01
-#define C64_RED               0x02
-#define C64_CYAN              0x03
-#define C64_PURPLE            0x04
-#define C64_GREEN             0x05
-#define C64_BLUE              0x06
-#define C64_YELLOW            0x07
-#define C64_ORANGE            0x08
-#define C64_BROWN             0x09
-#define C64_LIGHTRED          0x0A
-#define C64_GRAY1             0x0B
-#define C64_GRAY2             0x0C
-#define C64_LIGHTGREEN        0x0D
-#define C64_LIGHTBLUE         0x0E
-#define C64_GRAY3             0x0F
-
 /*----------------------------------------------------------
 *   INTERNAL TYPEDEFS
 *///--------------------------------------------------------
@@ -67,6 +50,7 @@ static int locSpMc1 = 0;
 static Vector4 paletteVec4[16];
 
 static uint16_t currentScreenStart = 0x0000U;
+static uint16_t currentScreenBackStart = 0x0400U;
 static uint16_t currentCharStart = 0x0800U;
 static uint8_t currentBorderColor = C64_LIGHTBLUE;
 
@@ -172,6 +156,7 @@ void Render(void)
 {
     const float scale = 2.0f;
 
+    // Update VIC texture on the GPU.
     // 16KB = 2048 8-byte tiles arranged in a 16-column x 128-row grid (128x1024 px)
     for (uint16_t tile = 0; tile < 2048; tile++) {
         uint16_t tileX = (tile & 0x0FU) << 3U;
@@ -349,4 +334,12 @@ void EnableSprites(uint8_t enableMask)
         uint8_t bit = (enableMask >> i) & 1;
         spriteRenderRegisters[i].enabled = bit;
     }
+}
+
+void UpdateSprite(uint8_t slot, uint8_t pointer, uint16_t x, uint8_t y, uint8_t color)
+{
+    vic_ram[currentScreenStart + SCREEN_SPRITE_START] = pointer;
+    spriteRenderRegisters[slot].x = x;
+    spriteRenderRegisters[slot].y = y;
+    spriteRenderRegisters[slot].color = color;
 }

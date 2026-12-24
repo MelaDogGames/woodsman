@@ -8,6 +8,25 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#define SCREEN_SPRITE_START 0x07f8U
+
+#define C64_BLACK             0x00
+#define C64_WHITE             0x01
+#define C64_RED               0x02
+#define C64_CYAN              0x03
+#define C64_PURPLE            0x04
+#define C64_GREEN             0x05
+#define C64_BLUE              0x06
+#define C64_YELLOW            0x07
+#define C64_ORANGE            0x08
+#define C64_BROWN             0x09
+#define C64_LIGHTRED          0x0A
+#define C64_GRAY1             0x0B
+#define C64_GRAY2             0x0C
+#define C64_LIGHTGREEN        0x0D
+#define C64_LIGHTBLUE         0x0E
+#define C64_GRAY3             0x0F
+
 // The only keycodes we needed for Woodsman.  Add more if you need more.
 typedef enum {
     RIGHT_SHIFT = 0x34,
@@ -46,6 +65,7 @@ void Render(void);
 * Needed as wrapped just in case we multiplex with Raylib for accurate artifacting.
 * All sprites are on by default.  If you want sprites off, either Poke, or point to an empty slot.
 * You can manually control when sprites incur changes with this.  Saving performance the less updates you do.
+* Slot starts at 0.
 */
 void UpdateSprite(uint8_t slot, uint8_t pointer, uint16_t x, uint8_t y, uint8_t color);
 // Simple.  For rendering only.

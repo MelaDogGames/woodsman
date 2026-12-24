@@ -33,11 +33,11 @@ void main() {
     if (idx == 0) {
         discard;
     } else if (idx == 1) {
-        finalColor = uPalette[uSpMc0];
+        finalColor = uPalette[uSpMc0 % 15];
     } else if (idx == 2) {
         int spColor = int(round(fragColor.r * 255.0)) & 15;
-        finalColor = uPalette[spColor];
+        finalColor = uPalette[spColor % 15];
     } else {
-        finalColor = uPalette[uSpMc1];
+        finalColor = uPalette[uSpMc1 % 15];
     }
 }

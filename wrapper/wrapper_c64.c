@@ -1,5 +1,6 @@
 #include "wrapper.h"
 #include <c64.h>
+#include <6502.h>
 #include <peekpoke.h>
 
 #define CPU_DDR  (0x0000U)
@@ -7,11 +8,16 @@
 #define KERNAL_BASIC_ON (0x37U)
 #define KERNAL_BASIC_OFF (0x35U)
 #define KERNAL_ON_NO_BASIC (0x36U)
+#define SCREEN_FRONT (0x4000U)
+#define SCREEN_BACK (0x4400U)
+#define CHAR_MENU (0x4800U)
+#define CHAR_LEVEL (0x5000U)
 
 static bool shouldExit = false;
 
 void Start(void)
 {
+    SEI();
     POKE(CPU_PORT, KERNAL_BASIC_OFF);
 
     //TODO: load char rom into $4800.
@@ -69,4 +75,22 @@ bool ShouldC64Exit(void)
 void EnableSprites(uint8_t enableMask)
 {
     VIC.spr_ena = enableMask;
+}
+
+void UpdateSprite(uint8_t slot, uint8_t pointer, uint16_t x, uint8_t y, uint8_t color)
+{
+    if (slot > 8) 
+    {
+        return;
+    }
+    
+    POKE(SCREEN_FRONT + SCREEN_SPRITE_START + (uint16_t)slot, pointer);
+
+    VIC.spr_pos[slot].x = (unsigned char) (x & 0xffU);
+    VIC.spr_pos[slot].y = y;
+    uint8_t x_hi = (uint8_t)((x & 0x0100U) >> (8 - slot));
+    // Clear the bit first before setting it.  LLVM-MOS optimizes this.
+    VIC.spr_hi_x = (VIC.spr_hi_x & ~(1U << slot)) | x_hi;
+
+    VIC.spr_color[slot] = color;
 }
