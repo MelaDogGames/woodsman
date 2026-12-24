@@ -1,130 +1,103 @@
-// Copyright 2023 LLVM-MOS Project
-// Licensed under the Apache License, Version 2.0 with LLVM Exceptions.
-// See https://github.com/llvm-mos/llvm-mos-sdk/blob/main/LICENSE for license
-// information.
-
 /*
-* Simplistic character-mode plasma effect
-*
-* Inspired by cc65/samples/cbm
-* - 2001 by groepaz
-* - Cleanup and C porting by Ullrich von Bassewitz
-* - 2023 LLVM-MOS adaptation by Mikael Lund aka Wombat
+*   This current C file has an example for using the wrapper to create a cross platform application for C64 and PC.
+*   Expand as needed to make a full game!
 */
 
-#include <stdio.h>
-#include "test.h"
 
-enum
+#include "wrapper.h"
+
+uint8_t nextColor = 0;
+uint8_t nextSprite = 0xf0U;
+uint8_t frames = 0;
+
+// Struct of Arrays style, for optimization on 6502.  More important than cache hits are on x86/ARM.
+typedef struct
 {
-  SCREEN = 0x0400,
-  CHARSET = 0x2000,
-  SINE_REPEAT = 8,
-  COLS = 40,
-  ROWS = 25
+    uint16_t x[8];
+    uint8_t y[8];
+    int8_t xd[8];  // Speed in pixels per frame.  A real game would use fixed point.
+    int8_t yd[8];  // Speed in pixels per frame.  A real game would use fixed point.
+    uint8_t p[8];
+    uint8_t c[8];
+} Sprites;
+
+Sprites sprites = {
+    .x = { 0, 32, 64, 96, 120, 152, 184, 216 },
+    .y = { 0, 32, 64, 96, 120, 152, 184, 216 },
+    .xd = { 1, 2, 3, 4, 1, 1, 1, 1 },
+    .yd = { 1, 1, 1, 1, 2, 3, 4, 5 },
+    .p = { 0xf0U, 0xf1U, 0xf2U, 0xf3U, 0xf4U, 0xf5U, 0xf6U, 0xf7U  },
+    .c = { 0, 0, 0, 0, 0, 0, 0, 0 }
 };
 
-/* Cyclic sine lookup table */
-static const uint8_t sine_table[0x100] = {
-    0x80, 0x7d, 0x7a, 0x77, 0x74, 0x70, 0x6d, 0x6a, 0x67, 0x64, 0x61, 0x5e,
-    0x5b, 0x58, 0x55, 0x52, 0x4f, 0x4d, 0x4a, 0x47, 0x44, 0x41, 0x3f, 0x3c,
-    0x39, 0x37, 0x34, 0x32, 0x2f, 0x2d, 0x2b, 0x28, 0x26, 0x24, 0x22, 0x20,
-    0x1e, 0x1c, 0x1a, 0x18, 0x16, 0x15, 0x13, 0x11, 0x10, 0x0f, 0x0d, 0x0c,
-    0x0b, 0x0a, 0x08, 0x07, 0x06, 0x06, 0x05, 0x04, 0x03, 0x03, 0x02, 0x02,
-    0x02, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x02, 0x02, 0x02, 0x03,
-    0x03, 0x04, 0x05, 0x06, 0x06, 0x07, 0x08, 0x0a, 0x0b, 0x0c, 0x0d, 0x0f,
-    0x10, 0x11, 0x13, 0x15, 0x16, 0x18, 0x1a, 0x1c, 0x1e, 0x20, 0x22, 0x24,
-    0x26, 0x28, 0x2b, 0x2d, 0x2f, 0x32, 0x34, 0x37, 0x39, 0x3c, 0x3f, 0x41,
-    0x44, 0x47, 0x4a, 0x4d, 0x4f, 0x52, 0x55, 0x58, 0x5b, 0x5e, 0x61, 0x64,
-    0x67, 0x6a, 0x6d, 0x70, 0x74, 0x77, 0x7a, 0x7d, 0x80, 0x83, 0x86, 0x89,
-    0x8c, 0x90, 0x93, 0x96, 0x99, 0x9c, 0x9f, 0xa2, 0xa5, 0xa8, 0xab, 0xae,
-    0xb1, 0xb3, 0xb6, 0xb9, 0xbc, 0xbf, 0xc1, 0xc4, 0xc7, 0xc9, 0xcc, 0xce,
-    0xd1, 0xd3, 0xd5, 0xd8, 0xda, 0xdc, 0xde, 0xe0, 0xe2, 0xe4, 0xe6, 0xe8,
-    0xea, 0xeb, 0xed, 0xef, 0xf0, 0xf1, 0xf3, 0xf4, 0xf5, 0xf6, 0xf8, 0xf9,
-    0xfa, 0xfa, 0xfb, 0xfc, 0xfd, 0xfd, 0xfe, 0xfe, 0xfe, 0xff, 0xff, 0xff,
-    0xff, 0xff, 0xff, 0xff, 0xfe, 0xfe, 0xfe, 0xfd, 0xfd, 0xfc, 0xfb, 0xfa,
-    0xfa, 0xf9, 0xf8, 0xf6, 0xf5, 0xf4, 0xf3, 0xf1, 0xf0, 0xef, 0xed, 0xeb,
-    0xea, 0xe8, 0xe6, 0xe4, 0xe2, 0xe0, 0xde, 0xdc, 0xda, 0xd8, 0xd5, 0xd3,
-    0xd1, 0xce, 0xcc, 0xc9, 0xc7, 0xc4, 0xc1, 0xbf, 0xbc, 0xb9, 0xb6, 0xb3,
-    0xb1, 0xae, 0xab, 0xa8, 0xa5, 0xa2, 0x9f, 0x9c, 0x99, 0x96, 0x93, 0x90,
-    0x8c, 0x89, 0x86, 0x83};
-
-/* Generate charset with 8 * 256 characters */
-void make_charset(void)
+void StepColours(void)
 {
-  static const uint8_t bits[8] = {0x01, 0x02, 0x04, 0x08,
-                                  0x10, 0x20, 0x40, 0x80};
+    nextColor += 1;
+    nextSprite += 1;
 
-  for (size_t c = 0; c < sizeof(sine_table); ++c)
-  {
-    const uint8_t sine = sine_table[c];
-    for (size_t i = 0; i < SINE_REPEAT; ++i)
+    SetBorderColor(nextColor);
+    SetMulticolors(nextColor + 1, nextColor + 2, nextColor + 3, nextColor + 4, nextColor + 5);
+
+#pragma unroll
+    for (uint8_t i = 0; i < 8; i++)
     {
-      uint8_t pattern = 0;
-      for (size_t j = 0; j < sizeof(bits); ++j)
-      {
-        if (rand8() > sine)
-        {
-          pattern |= bits[j];
-        }
-      }
-      POKE(CHARSET + (c * 8) + i, pattern);
-    }
-    increment_vic_bordercolor();
-  }
+        sprites.c[i] = nextColor + 6 + i;
+        sprites.p[i] = nextSprite;
 
-  finalize_charset(CHARSET);
+        // Specifically demo the sprite pointers at $f0 to $f7, each one cycles through the frames.
+        nextSprite++;
+        if (nextSprite >= 0xf8)
+        {
+            nextSprite = 0xf0;
+        }
+    }
 }
 
-/* Plasma effect */
-static void do_plasma(volatile uint8_t *screen_address)
+// Inspired by Raylib's Bunnymark.
+void BounceMark(void)
 {
-  static uint8_t xdata[COLS];
-  static uint8_t ydata[ROWS];
-  static uint8_t x_cnt1 = 0;
-  static uint8_t x_cnt2 = 0;
-  static uint8_t y_cnt1 = 0;
-  static uint8_t y_cnt2 = 0;
-
-  uint8_t k = y_cnt1;
-  uint8_t l = y_cnt2;
-  for (size_t i = 0; i < sizeof(ydata); ++i, k += 4, l += 9)
-  {
-    ydata[i] = sine_table[k] + sine_table[l];
-  }
-  y_cnt1 += 3;
-  y_cnt2 -= 5;
-
-  k = x_cnt1;
-  l = x_cnt2;
-  for (size_t i = 0; i < sizeof(xdata); ++i, k += 3, l += 7)
-  {
-    xdata[i] = sine_table[k] + sine_table[l];
-  }
-  x_cnt1 += 2;
-  x_cnt2 -= 3;
-
-  // Write summed buffers to screen memory
-  for (size_t i = 0; i < sizeof(ydata); ++i)
-  {
 #pragma unroll
-    for (size_t j = 0; j < sizeof(xdata); ++j, ++screen_address)
+    for (uint8_t i = 0; i < 8; i++)
     {
-      POKE(screen_address, xdata[j] + ydata[i]);
+        sprites.x[i] += sprites.xd[i];
+        sprites.y[i] += sprites.yd[i];
+
+        // On PAL the screen is 384 x 272.
+        if ((sprites.x[i] <= 0) || (sprites.x[i] >= 383))
+        {
+            sprites.xd[i] = -sprites.xd[i];
+        }
+        if ((sprites.y[i] <= 0) || (sprites.y[i] >= 254))
+        {
+            sprites.yd[i] = -sprites.yd[i];
+        }
+
+        UpdateSprite(i, sprites.p[i], sprites.x[i], sprites.y[i], sprites.c[i]);
     }
-  }
 }
 
 int main(void)
 {
-  start();
-  make_charset();
-  set_vic_address(((SCREEN >> 6U) & 0xF0U) | ((CHARSET >> 10U) & 0x0EU));
-  while (!should_finish())
-  {
-    do_plasma((uint8_t *)SCREEN);
-    render();
-  }
+    Start();
 
-  cleanup();
+    EnableSprites(0xffU);
+
+    while (!ShouldC64Exit())
+    {
+        BounceMark();
+
+        // Always the last step so we wait for end of inner frame.
+        Render();
+
+        frames++;
+        if (frames >= 20)
+        {
+            frames = 0;
+
+            StepColours();
+        }
+    }
+
+    Cleanup();
+    return 0;
 }

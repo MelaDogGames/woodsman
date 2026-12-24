@@ -1,0 +1,345 @@
+#include "wrapper.h"
+#include "raylib.h"
+
+/*----------------------------------------------------------
+*   INTERNAL TYPEDEFS
+*///--------------------------------------------------------
+typedef struct {
+    bool     enabled;
+    uint16_t x;        // Full 9-bit X coordinate (0..511)
+    uint8_t  y;        // Y coordinate (0..255)
+    uint8_t  color;    // Individual sprite color (0..15)
+    bool     expandX;  // Double width (48px)
+    bool     expandY;  // Double height (42px)
+} Sprite;
+
+
+/*----------------------------------------------------------
+*   INTERNAL CONSTANTS
+*///--------------------------------------------------------
+
+static const Color palette[16] = {
+    { 0, 0, 0, 255 }, { 255, 255, 255, 255 }, { 146, 74, 64, 255 }, { 132, 197, 204, 255 },
+    { 147, 81, 182, 255 }, { 114, 177, 75, 255 }, { 72, 58, 170, 255 }, { 213, 223, 124, 255 },
+    { 153, 105, 45, 255 }, { 103, 82, 0, 255 }, { 193, 129, 120, 255 }, { 96, 96, 96, 255 },
+    { 138, 138, 138, 255 }, { 179, 236, 145, 255 }, { 134, 122, 222, 255 }, { 179, 179, 179, 255 }
+};
+
+
+
+/*----------------------------------------------------------
+*   INTERNAL VARIABLES
+*///--------------------------------------------------------
+
+// Because this is global, it couldn't possibly cause stack overflow issues allocating on Playdate nor RPi Pico 2.
+static uint8_t vic_ram[16384] = {0};
+static uint8_t vic_color_ram[1024] = {0};
+static uint8_t vicAtlasPixels[128 * 1024]; // Temporary buffer.
+static Texture2D vicBankAsTexture = {0};
+static RenderTexture2D renderTexture = {0};
+
+static Shader multicolorShader = {0};
+static Shader multicolorSpriteShader = {0};
+static int locPalette = 0;
+static int locBg0 = 0;
+static int locBg1 = 0;
+static int locBg2 = 0;
+static int locSpPalette = 0;
+static int locSpMc0 = 0;
+static int locSpMc1 = 0;
+static Vector4 paletteVec4[16];
+
+static uint16_t currentScreenStart = 0x0000U;
+static uint16_t currentScreenBackStart = 0x0400U;
+static uint16_t currentCharStart = 0x0800U;
+static uint8_t currentBorderColor = C64_LIGHTBLUE;
+
+// These are passed to shaders which does SHADER_UNIFORM_INT
+static int currentBGColor0 = C64_BLUE;
+static int currentBGColor1 = C64_WHITE;
+static int currentBGColor2 = C64_RED;
+static int currentSpMc0 = C64_PURPLE;
+static int currentSpMc1 = C64_BLACK;
+
+static Sprite spriteRenderRegisters[8] = {
+    { .enabled = false, .x = 0, .y = 0, .color = C64_WHITE,     .expandX = false, .expandY = false }, // Sprite 0
+    { .enabled = false, .x = 0, .y = 0, .color = C64_RED,       .expandX = false, .expandY = false }, // Sprite 1
+    { .enabled = false, .x = 0, .y = 0, .color = C64_CYAN,      .expandX = false, .expandY = false }, // Sprite 2
+    { .enabled = false, .x = 0, .y = 0, .color = C64_PURPLE,    .expandX = false, .expandY = false }, // Sprite 3
+    { .enabled = false, .x = 0, .y = 0, .color = C64_GREEN,     .expandX = false, .expandY = false }, // Sprite 4
+    { .enabled = false, .x = 0, .y = 0, .color = C64_BLUE,      .expandX = false, .expandY = false }, // Sprite 5
+    { .enabled = false, .x = 0, .y = 0, .color = C64_YELLOW,    .expandX = false, .expandY = false }, // Sprite 6
+    { .enabled = false, .x = 0, .y = 0, .color = C64_LIGHTBLUE, .expandX = false, .expandY = false }, // Sprite 7
+};
+
+/*----------------------------------------------------------
+*   IMPLEMENTED GLOBAL VARIABLES FROM WRAPPER_H
+*///--------------------------------------------------------
+
+
+
+
+
+/*----------------------------------------------------------
+*   INTERNAL FUNCTIONS
+*///--------------------------------------------------------
+
+static Color VICColorToRaylibColor(uint8_t color)
+{
+    // Only the right nibble has the color, everything else is garbage in this hi-res example.
+    uint8_t colorIndex = color & 0b00001111;
+    return palette[colorIndex];
+}
+
+
+
+/*----------------------------------------------------------
+*   FUNCTION IMPLEMENTATION OF WRAPPER_H
+*///--------------------------------------------------------
+
+void Start(void)
+{
+    for (uint16_t i = 0; i < 16384; i++) {
+        // VICE-style short-period DRAM init pattern (00 00 FF FF FF FF 00 00...)
+        // Every 8-byte character glyph gets striped rows, matching VICE's $4000 view
+        uint8_t base = ((i + 2U) & 0x04U) ? 0xFFU : 0x00U;
+        vic_ram[i] = base;
+    }
+
+    for (uint16_t c = 0; c < 1024; c++) {
+        vic_color_ram[c] = C64_LIGHTBLUE;
+    }
+
+    SetTargetFPS(50);
+
+    InitWindow(384 * 2, 272 * 2, "Woodsman Demo");
+
+    // Shaders can't accept Color.
+    for (int i = 0; i < 16; i++) {
+        paletteVec4[i] = ColorNormalize(palette[i]);
+    }
+
+    Image img = {
+        .data = vicAtlasPixels,
+        .width = 128,
+        .height = 1024,
+        .mipmaps = 1,
+        .format = PIXELFORMAT_UNCOMPRESSED_GRAYSCALE
+    };
+    vicBankAsTexture = LoadTextureFromImage(img);
+    SetTextureFilter(vicBankAsTexture, TEXTURE_FILTER_POINT);
+
+    renderTexture = LoadRenderTexture(384, 272);
+    SetTextureFilter(renderTexture.texture, TEXTURE_FILTER_POINT);
+
+    multicolorShader = LoadShader(NULL, "shaders/multicolorMode.fs");
+    locPalette = GetShaderLocation(multicolorShader, "uPalette[0]");
+    locBg0 = GetShaderLocation(multicolorShader, "uBg0");
+    locBg1 = GetShaderLocation(multicolorShader, "uBg1");
+    locBg2 = GetShaderLocation(multicolorShader, "uBg2");
+    SetShaderValueV(multicolorShader, locPalette, paletteVec4, SHADER_UNIFORM_VEC4, 16);
+
+    multicolorSpriteShader = LoadShader(NULL, "shaders/multicolorSprite.fs");
+    locSpPalette = GetShaderLocation(multicolorSpriteShader, "uPalette[0]");
+    locSpMc0 = GetShaderLocation(multicolorSpriteShader, "uSpMc0");
+    locSpMc1 = GetShaderLocation(multicolorSpriteShader, "uSpMc1");
+    SetShaderValueV(multicolorSpriteShader, locSpPalette, paletteVec4, SHADER_UNIFORM_VEC4, 16);
+}
+
+void Cleanup(void)
+{
+    UnloadTexture(vicBankAsTexture);
+    UnloadRenderTexture(renderTexture);
+}
+
+void Render(void)
+{
+    const float scale = 2.0f;
+
+    // Update VIC texture on the GPU.
+    // 16KB = 2048 8-byte tiles arranged in a 16-column x 128-row grid (128x1024 px)
+    for (uint16_t tile = 0; tile < 2048; tile++) {
+        uint16_t tileX = (tile & 0x0FU) << 3U;
+        uint16_t tileY = (tile >> 4U) << 3U;
+        const uint8_t *glyph = &vic_ram[tile << 3U];
+
+        for (uint8_t row = 0; row < 8; row++) {
+            uint8_t byte = glyph[row];
+            uint8_t *dst = &vicAtlasPixels[(tileY + row) * 128U + tileX];
+
+            // Unpack 4 double-wide bit-pairs (0..3) into 8 pixels
+            // Note: For mixed hi-res/MCM on the same screen, see caveat below
+            uint8_t p0 = (byte >> 6U) & 0x03U;
+            uint8_t p1 = (byte >> 4U) & 0x03U;
+            uint8_t p2 = (byte >> 2U) & 0x03U;
+            uint8_t p3 =  byte        & 0x03U;
+
+            dst[0] = p0; dst[1] = p0;
+            dst[2] = p1; dst[3] = p1;
+            dst[4] = p2; dst[5] = p2;
+            dst[6] = p3; dst[7] = p3;
+        }
+    }
+
+    UpdateTexture(vicBankAsTexture, vicAtlasPixels);
+
+    BeginTextureMode(renderTexture);
+        // Example: 384x272 window (320x200 active area + 32px left/right & 36px top/bottom borders)
+        
+        const float charSize = 8.0f;
+        const float screenOriginX = 32.0f;
+        const float screenOriginY = 36.0f;
+
+        // Fill border
+        ClearBackground(BLACK);
+
+        // Convert the 16KB-relative charset byte offset into a Y pixel coordinate
+        // (128px width = 16 bytes per pixel row -> divide byte offset by 16)
+        float charsetAtlasY = (float)(currentCharStart >> 4U);
+
+        // Setup once before the loop
+        BeginShaderMode(multicolorShader);
+
+        SetShaderValue(multicolorShader, locBg0, &currentBGColor0, SHADER_UNIFORM_INT);
+        SetShaderValue(multicolorShader, locBg1, &currentBGColor1, SHADER_UNIFORM_INT);
+        SetShaderValue(multicolorShader, locBg2, &currentBGColor2, SHADER_UNIFORM_INT);
+
+        uint8_t col = 0, row = 0;
+        for (uint16_t i = 0; i < 1000; i++) {
+            uint8_t screenCode = vic_ram[currentScreenStart + i];
+            uint8_t colorCode  = vic_color_ram[i] & 0x0fU;
+
+            Rectangle src = {
+                .x = (float)((screenCode & 0x0fU) << 3U),
+                .y = charsetAtlasY + (float)((screenCode >> 4U) << 3U),
+                .width = 8.0f,
+                .height = 8.0f
+            };
+
+            Rectangle dst = {
+                .x = screenOriginX + (float)col * charSize,
+                .y = screenOriginY + (float)row * charSize,
+                .width = charSize,
+                .height = charSize
+            };
+
+            // Encode raw 4-bit color RAM value into tint.r so Raylib keeps batching
+            Color encodedTint = { colorCode, 255, 255, 255 };
+            DrawTexturePro(vicBankAsTexture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+
+            if (++col == 40) {
+                col = 0;
+                row++;
+            }
+        }
+
+        EndShaderMode();
+
+        BeginShaderMode(multicolorSpriteShader);
+        SetShaderValue(multicolorSpriteShader, locSpMc0, &currentSpMc0, SHADER_UNIFORM_INT);
+        SetShaderValue(multicolorSpriteShader, locSpMc1, &currentSpMc1, SHADER_UNIFORM_INT);
+
+        // Loop 7 -> 0 so Sprite 0 has highest visual priority
+        for (int s = 7; s >= 0; s--) {
+            const Sprite* sp = &spriteRenderRegisters[s];
+            if (!sp->enabled) continue;
+
+            // Sprite data pointer at end of current screen RAM in vic_ram ($03F8..$03FF)
+            uint8_t ptr = vic_ram[currentScreenStart + 0x03F8U + s];
+
+            Rectangle src = {
+                .x = (float)((ptr & 0x01U) << 6U),
+                .y = (float)((ptr >> 1U) << 3U),
+                .width = 64.0f,
+                .height = 8.0f
+            };
+
+            Rectangle dst = {
+                .x = 8.0f + (float)sp->x,
+                .y = -14.0f + (float)sp->y,
+                .width  = sp->expandX ? 48.0f : 24.0f,
+                .height = sp->expandY ? 42.0f : 21.0f
+            };
+
+            Color encodedTint = {
+                .r = sp->color & 0x0F,
+                .g = (uint8_t)(ptr & 0x01U),
+                .b = 1U,
+                .a = 255
+            };
+
+            DrawTexturePro(vicBankAsTexture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+        }
+
+        EndShaderMode();
+
+        // Draw border on top of sprites.
+        Color borderColor = VICColorToRaylibColor(currentBorderColor);
+        DrawRectangle(0.0f, 0.0f, 384.0f, 36.0f, borderColor);
+        DrawRectangle(0.0f, 0.0f, 32.0f, 272.0f, borderColor);
+        DrawRectangle(32.0f + 320.0f, 0.0f, 384.0f, 272.0f, borderColor);
+        DrawRectangle(0.0f, 36.0f + 200.0f, 384.0f, 272.0f, borderColor);
+
+    EndTextureMode();
+
+    BeginDrawing();
+        ClearBackground(BLACK);
+
+        // Note the negative height on src to flip OpenGL's Y-axis back right-side up
+        Rectangle src = {
+            0.0f,
+            0.0f,
+            (float)renderTexture.texture.width,
+            -(float)renderTexture.texture.height
+        };
+
+        Rectangle dst = {
+            0.0f,
+            0.0f,
+            (float)GetScreenWidth(),
+            (float)GetScreenHeight()
+        };
+
+        DrawTexturePro(renderTexture.texture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, WHITE);
+
+        DrawFPS(10, 10);
+
+    EndDrawing();
+}
+
+bool ShouldC64Exit(void)
+{
+    return WindowShouldClose();
+}
+
+void SetBorderColor(uint8_t borderColor)
+{
+    currentBorderColor = borderColor;
+}
+
+void SetMulticolors(uint8_t backgroundColor, uint8_t charColor1, uint8_t charColor2, uint8_t spriteColor1, uint8_t spriteColor2)
+{
+    currentBGColor0 = backgroundColor;
+    currentBGColor1 = charColor1;
+    currentBGColor2 = charColor2;
+
+    currentSpMc0 = spriteColor1;
+    currentSpMc1 = spriteColor2;
+}
+
+void EnableSprites(uint8_t enableMask)
+{
+    for (int i = 0; i < 8; i++)
+    {
+        uint8_t bit = (enableMask >> i) & 1;
+        spriteRenderRegisters[i].enabled = bit;
+    }
+}
+
+void UpdateSprite(uint8_t slot, uint8_t pointer, uint16_t x, uint8_t y, uint8_t color)
+{
+    vic_ram[currentScreenStart + SCREEN_SPRITE_START] = pointer;
+    spriteRenderRegisters[slot].x = x;
+    spriteRenderRegisters[slot].y = y;
+    spriteRenderRegisters[slot].color = color;
+}
