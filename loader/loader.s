@@ -28,6 +28,10 @@ Start:
     lda #KERNALandBASIC
     sta ProcessorPort
 
+;-----------------------------------------------
+; Workaround for issues with LLVM-MOS moving around its start address, we can use its generated BASIC header instead of messing with CMakeLists.txt
+;-----------------------------------------------
+
     ; Parse the 4 ASCII digits at $0806..$0809 into a 16-bit address at $FB/$FC
     lda #$00
     sta $FB         ; Target address low byte

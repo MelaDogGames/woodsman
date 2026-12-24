@@ -17,6 +17,7 @@ static bool shouldExit = false;
 
 void Start(void)
 {
+    // Don't let the unbanked KERNAL cause issues.
     SEI();
     POKE(CPU_PORT, KERNAL_BASIC_OFF);
 

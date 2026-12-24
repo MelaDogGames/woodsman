@@ -38,7 +38,6 @@ void StepColours(void)
     SetBorderColor(nextColor);
     SetMulticolors(nextColor + 1, nextColor + 2, nextColor + 3, nextColor + 4, nextColor + 5);
 
-#pragma unroll
     for (uint8_t i = 0; i < 8; i++)
     {
         sprites.c[i] = nextColor + 6 + i;
@@ -56,7 +55,6 @@ void StepColours(void)
 // Inspired by Raylib's Bunnymark.
 void BounceMark(void)
 {
-#pragma unroll
     for (uint8_t i = 0; i < 8; i++)
     {
         sprites.x[i] += sprites.xd[i];
