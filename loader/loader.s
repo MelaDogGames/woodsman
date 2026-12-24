@@ -37,49 +37,49 @@ Start:
 ParseLoop:
     lda $0806,x     ; Read ASCII character
     beq DoneParse  ; Stop if null terminator reached (handles 4 or 5 digits)
-    CMP #$30        ; Check if >= '0'
-    BCC DoneParse
-    CMP #$3A        ; Check if <= '9'
-    BCS DoneParse
+    cmp #$30        ; Check if >= '0'
+    bcc DoneParse
+    cmp #$3A        ; Check if <= '9'
+    bcs DoneParse
 
-    AND #$0F        ; Convert ASCII '0'-'9' to integer 0-9
-    PHA             ; Save digit on stack
+    and #$0F        ; Convert ASCII '0'-'9' to integer 0-9
+    pha             ; Save digit on stack
 
     ; Multiply current 16-bit result ($FB/$FC) by 10: (val * 8) + (val * 2)
-    ASL $FB
-    ROL $FC         ; val * 2
-    LDA $FB
-    STA $FD
-    LDA $FC
-    STA $FE         ; Save (val * 2) in $FD/$FE
+    asl $FB
+    rol $FC         ; val * 2
+    lda $FB
+    sta $FD
+    lda $FC
+    sta $FE         ; Save (val * 2) in $FD/$FE
 
-    ASL $FB
-    ROL $FC         ; val * 4
-    ASL $FB
-    ROL $FC         ; val * 8
+    asl $FB
+    rol $FC         ; val * 4
+    asl $FB
+    rol $FC         ; val * 8
 
-    CLC
-    LDA $FB
-    ADC $FD
-    STA $FB
-    LDA $FC
-    ADC $FE
-    STA $FC         ; $FB/$FC is now (val * 10)
+    clc
+    lda $FB
+    adc $FD
+    sta $FB
+    lda $FC
+    adc $FE
+    sta $FC         ; $FB/$FC is now (val * 10)
 
     ; Add the new digit
-    PLA
-    CLC
-    ADC $FB
-    STA $FB
-    BCC NextDigit
-    INC $FC
+    pla
+    clc
+    adc $FB
+    sta $FB
+    bcc NextDigit
+    inc $FC
 
 NextDigit:
-    INX
-    BNE ParseLoop
+    inx
+    bne ParseLoop
 
 DoneParse:
-    JMP ($FB)       ; Jump directly to the llvm-mos _start entry point!
+    jmp ($FB)       ; Jump directly to the llvm-mos _start entry point!
 
 
 ; For printing the loading string immediately.
