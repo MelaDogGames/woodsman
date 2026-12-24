@@ -26,18 +26,6 @@ typedef enum {
     UP_LEFT
 } C64StickCode;
 
-// Probably one of the few exceptions where this compiler option define check is needed, 
-// because the C64 needs to use baremetal as close as possible for each byte write/read.
-#ifdef PLATFORM_RAYLIB
-    // We end up going to emulated ram space in raylib.
-    extern uint8_t c64_ram[65536];
-    #define Peek(addr)          (c64_ram[(uint16_t)(addr)])
-    #define Poke(addr, val)     (c64_ram[(uint16_t)(addr)] = (uint8_t)(val))
-#else
-    #define Peek(addr)          (*(volatile uint8_t *)(uintptr_t)(addr))
-    #define Poke(addr, val)     (*(volatile uint8_t *)(uintptr_t)(addr) = (uint8_t)(val))
-#endif
-
 // NOTE: Because Raylib has no interrupt callbacks during file loading (no async), we don't support IRQ loading screens.
 
 // Load a crunched file straight into C64 memory.  DO NOT USE FOR SAVE FILES, ONLY PROGRAMS OR ASSETS.
@@ -50,14 +38,22 @@ void SaveFile(uint8_t hexcodeFilename, uint16_t addr);
 // Sets where on the screen it will change between char roms.  On C64 this is IRQ, on Raylib this forces the raster emulator to understand where to draw the next rectangle.
 void SetScreenSplit(uint16_t line);
 
+// The game engine is rigged to always put VIC at $4000.  This makes Raylib implementation more explicit than constantly emulating memory.
 // On the C64, it waits until end of screen IRQ.  On Raylib, it emulates rasterization immediately.
 void Render(void);
 /* 
-* Write directly to sprite registers, automatically splitting 9-bit coordinates etc.  Needed just in case we multiplex with Raylib for accurate artifacting.
+* Write directly to sprite registers, automatically splitting 9-bit coordinates etc.  
+* Needed as wrapped just in case we multiplex with Raylib for accurate artifacting.
 * All sprites are on by default.  If you want sprites off, either Poke, or point to an empty slot.
 * You can manually control when sprites incur changes with this.  Saving performance the less updates you do.
 */
 void UpdateSprite(uint8_t slot, uint8_t pointer, uint16_t x, uint8_t y, uint8_t color);
+// Simple.  For rendering only.
+void SetMulticolors(uint8_t backgroundColor, uint8_t charColor1, uint8_t charColor2, uint8_t spriteColor1, uint8_t spriteColor2);
+// Simple.  For rendering only.
+void SetBorderColor(uint8_t borderColor);
+// Sets specifically the VIC Sprite Enable register, which only supports up to 8 slots.  That includes Raylib's emulated sprites.
+void EnableSprites(uint8_t enableMask);
 
 // Play 2-voice SID music.
 void PlaySong(uint16_t addr);
@@ -81,8 +77,10 @@ bool ShouldC64Exit(void);
 // Set the exit flag manually.
 bool RequestC64Exit(void);
 
-// DO NOT CALL EXCEPT IN IMPLEMENTATION OF WRAPPER.
-__attribute__((constructor))
+// REQUIRED AT START OF main().  This will enforce multicolor char and sprite mode, and disable KERNAL.
 void Start(void);
+
+// REQUIRED AT END OF main().  This will allow return back to caller, usually the fastloader (or exit back to Desktop on PC).
+void Cleanup(void);
 
 #endif // WRAPPER_H

@@ -120,21 +120,31 @@ add_dependencies(build_game exomizer_build)
 find_program(C1541_EXE NAMES c1541 REQUIRED)
 find_program(PETCAT_EXE NAMES petcat REQUIRED)
 
+set(C64_OUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/out_c64")
+file(MAKE_DIRECTORY "${C64_OUT_DIR}")
+
+# Input PRGs built by earlier targets (update if build_loader / game targets also output into C64_OUT_DIR)
 set(LOADER_PRG         "${CMAKE_CURRENT_BINARY_DIR}/loader.prg")
-set(LOADER_01          "${CMAKE_CURRENT_BINARY_DIR}/01.prg")
 set(MAIN_PRG           "${CMAKE_CURRENT_BINARY_DIR}/main.prg")
-set(DISK_IMAGE         "${CMAKE_CURRENT_BINARY_DIR}/woodsman.d64")
+
+# Final D64 & distribution artifacts in c64_out
+set(DISK_IMAGE         "${C64_OUT_DIR}/woodsman.d64")
+set(LOADER_LICENSE_DST "${C64_OUT_DIR}/LICENSE-c64loader.txt")
+set(LICENSE_DST        "${C64_OUT_DIR}/LICENSE.txt")
+
+# Intermediate build files (keep in build root or move to C64_OUT_DIR if you want everything together)
+set(LOADER_01          "${CMAKE_CURRENT_BINARY_DIR}/01.prg")
 set(LOADER_LICENSE_SRC "${CMAKE_CURRENT_SOURCE_DIR}/c64loader/README.md")
-set(LOADER_LICENSE_DST "${CMAKE_CURRENT_BINARY_DIR}/LICENSE-c64loader.txt")
 set(LOADER_LICENSE_BAS "${CMAKE_CURRENT_BINARY_DIR}/loadlicense.bas")
 set(LOADER_LICENSE_PRG "${CMAKE_CURRENT_BINARY_DIR}/loadlicense.prg")
 set(LICENSE_SRC        "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
-set(LICENSE_DST        "${CMAKE_CURRENT_BINARY_DIR}/LICENSE.txt")
 set(LICENSE_BAS        "${CMAKE_CURRENT_BINARY_DIR}/license.bas")
 set(LICENSE_PRG        "${CMAKE_CURRENT_BINARY_DIR}/license.prg")
 
 add_custom_command(
-    OUTPUT "${DISK_IMAGE}" "${LOADER_LICENSE_DST}"
+    OUTPUT "${DISK_IMAGE}" "${LOADER_LICENSE_DST}" "${LICENSE_DST}"
+    # Ensure directory exists even if cleaned mid-build
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${C64_OUT_DIR}"
     # Copy/rename loader.prg -> 01.prg
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${LOADER_PRG}" "${LOADER_01}"
     # Extract MIT license from c64loader/README.md into plain-text and BASIC source
@@ -161,12 +171,12 @@ add_custom_command(
             -write "${GAME_02_PRG}" "02"
             -write "${LOADER_LICENSE_PRG}" "loadlicense"
             -write "${LICENSE_PRG}" "license"
-    DEPENDS "${LOADER_PRG}" "${GAME_02_PRG}" "${LOADER_LICENSE_SRC}" "${LICENSE_SRC}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/to_petscii.cmake"
+    DEPENDS "${LOADER_PRG}" "${MAIN_PRG}" "${GAME_02_PRG}" "${LOADER_LICENSE_SRC}" "${LICENSE_SRC}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/to_petscii.cmake"
     COMMENT "Creating ${DISK_IMAGE} with runnable BASIC license PRGs"
     VERBATIM
 )
 
-add_custom_target(build_d64 ALL DEPENDS "${DISK_IMAGE}" "${LOADER_LICENSE_DST}")
+add_custom_target(build_d64 ALL DEPENDS "${DISK_IMAGE}" "${LOADER_LICENSE_DST}" "${LICENSE_DST}")
 add_dependencies(build_d64 build_loader)
 
 # And now, the Raylib build.
@@ -177,8 +187,6 @@ set(PLATFORM "Desktop" CACHE STRING "" FORCE)
 set(CUSTOMIZE_BUILD ON CACHE BOOL "" FORCE)
 set(SUPPORT_MODULE_RMODELS OFF CACHE BOOL "" FORCE)
 set(SUPPORT_MODULE_RAUDIO OFF CACHE BOOL "" FORCE)
-set(SUPPORT_MODULE_RSHAPES OFF CACHE BOOL "" FORCE)
-set(SUPPORT_MODULE_RTEXT OFF CACHE BOOL "" FORCE)
 set(SUPPORT_CAMERA_SYSTEM OFF CACHE BOOL "" FORCE)
 set(SUPPORT_SCREEN_CAPTURE OFF CACHE BOOL "" FORCE)
 set(SUPPORT_COMPRESSION_API OFF CACHE BOOL "" FORCE)
@@ -223,3 +231,16 @@ target_link_libraries(c64_project PRIVATE raylib)
 if(APPLE)
     target_link_libraries(game_pc PRIVATE "-framework IOKit" "-framework Cocoa" "-framework OpenGL")
 endif()
+
+# Output the executable into its own folder: <build_dir>/out_raylib
+set_target_properties(c64_project PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/out_raylib"
+)
+
+# Copy the shaders folder next to the built executable after every build
+add_custom_command(TARGET c64_project POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders"
+        "$<TARGET_FILE_DIR:c64_project>/shaders"
+    COMMENT "Copying assets/shaders directory to executable output directory"
+)
