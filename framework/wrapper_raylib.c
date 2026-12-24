@@ -1,4 +1,4 @@
-#include "wrapper.h"
+#include "framework.h"
 #include "raylib.h"
 
 /*----------------------------------------------------------
@@ -72,12 +72,6 @@ static Sprite spriteRenderRegisters[8] = {
     { .enabled = false, .x = 0, .y = 0, .color = C64_LIGHTBLUE, .expandX = false, .expandY = false }, // Sprite 7
 };
 
-/*----------------------------------------------------------
-*   IMPLEMENTED GLOBAL VARIABLES FROM WRAPPER_H
-*///--------------------------------------------------------
-
-
-
 
 
 /*----------------------------------------------------------
@@ -94,7 +88,7 @@ static Color VICColorToRaylibColor(uint8_t color)
 
 
 /*----------------------------------------------------------
-*   FUNCTION IMPLEMENTATION OF WRAPPER_H
+*   FUNCTION IMPLEMENTATION FOR FRAMEWORK_H
 *///--------------------------------------------------------
 
 void Start(void)
@@ -342,4 +336,10 @@ void UpdateSprite(uint8_t slot, uint8_t pointer, uint16_t x, uint8_t y, uint8_t 
     spriteRenderRegisters[slot].x = x;
     spriteRenderRegisters[slot].y = y;
     spriteRenderRegisters[slot].color = color;
+}
+
+uint8_t GetRandom8Bit(void)
+{
+    // No modulo bias here, we divide evenly into the bits with this.
+    return GetRandomValue(0, 255);
 }

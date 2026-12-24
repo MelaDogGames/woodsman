@@ -73,13 +73,18 @@ find_program(LLVM_MOS_CLANG
     REQUIRED
 )
 
-set(GAME_SRC     
+set(ALWAYS_COMPILED_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/game/main.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/wrapper/wrapper_c64.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/framework/shared.c"
+)
+
+set(GAME_SRC     
+    ${ALWAYS_COMPILED_SOURCES}
+    "${CMAKE_CURRENT_SOURCE_DIR}/framework/wrapper_c64.c"
 )
 set(GAME_INC_DIRS
     "${CMAKE_CURRENT_SOURCE_DIR}/game"
-    "${CMAKE_CURRENT_SOURCE_DIR}/wrapper"
+    "${CMAKE_CURRENT_SOURCE_DIR}/framework"
 )
 set(GAME_INC_FLAGS ${GAME_INC_DIRS})
 list(TRANSFORM GAME_INC_FLAGS PREPEND -I)
@@ -219,12 +224,12 @@ set(SUPPORT_GPU_SKINNING OFF CACHE BOOL "" FORCE)
 add_subdirectory(raylib)
 
 add_executable(c64_project 
-    "game/main.c"
-    "wrapper/wrapper_raylib.c"
+    ${ALWAYS_COMPILED_SOURCES}
+    "framework/wrapper_raylib.c"
 )
 
 target_compile_definitions(c64_project PRIVATE PLATFORM_RAYLIB)
-target_include_directories(c64_project PRIVATE game wrapper)
+target_include_directories(c64_project PRIVATE "game" "framework")
 target_link_libraries(c64_project PRIVATE raylib)
 
 # Just in case

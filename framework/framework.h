@@ -1,8 +1,9 @@
-#ifndef WRAPPER_H
-#define WRAPPER_H
+#ifndef FRAMEWORK_H
+#define FRAMEWORK_H
 
 /*
 * Used for wrapping general hardware interaction between platforms.
+* It's more like a massive Framework than it is a true Wrapper, but it does Wrap quite a lot too.
 */
 
 #include <stdint.h>
@@ -103,4 +104,4 @@ void Start(void);
 // REQUIRED AT END OF main().  This will allow return back to caller, usually the fastloader (or exit back to Desktop on PC).
 void Cleanup(void);
 
-#endif // WRAPPER_H
+#endif // FRAMEWORK_H

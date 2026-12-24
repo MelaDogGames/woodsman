@@ -4,7 +4,7 @@
 */
 
 
-#include "wrapper.h"
+#include "framework.h"
 
 uint8_t nextColor = 0;
 uint8_t nextSprite = 0xf0U;
@@ -29,6 +29,15 @@ Sprites sprites = {
     .p = { 0xf0U, 0xf1U, 0xf2U, 0xf3U, 0xf4U, 0xf5U, 0xf6U, 0xf7U  },
     .c = { 0, 0, 0, 0, 0, 0, 0, 0 }
 };
+
+void RandomizeSpriteSpeeds()
+{
+    for (uint8_t i = 0; i < 8; i++)
+    {
+        sprites.xd[i] = GetRandom8Bit() & 7;
+        sprites.yd[i] = GetRandom8Bit() & 7;
+    }
+}
 
 void StepColours(void)
 {
@@ -79,6 +88,8 @@ int main(void)
     Start();
 
     EnableSprites(0xffU);
+
+    RandomizeSpriteSpeeds();
 
     while (!ShouldC64Exit())
     {

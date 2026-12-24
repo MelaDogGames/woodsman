@@ -1,7 +1,11 @@
-#include "wrapper.h"
+#include "framework.h"
 #include <c64.h>
 #include <6502.h>
 #include <peekpoke.h>
+
+/*----------------------------------------------------------
+*   INTERNAL DEFINES
+*///--------------------------------------------------------
 
 #define CPU_DDR  (0x0000U)
 #define CPU_PORT (0x0001U)
@@ -13,7 +17,20 @@
 #define CHAR_MENU (0x4800U)
 #define CHAR_LEVEL (0x5000U)
 
+
+
+/*----------------------------------------------------------
+*   INTERNAL VARIABLES
+*///--------------------------------------------------------
+
 static bool shouldExit = false;
+static uint16_t rng_state = 0xace1U; // Fallback non-zero seed.
+
+
+
+/*----------------------------------------------------------
+*   FUNCTION IMPLEMENTATION FOR FRAMEWORK
+*///--------------------------------------------------------
 
 void Start(void)
 {
@@ -37,6 +54,11 @@ void Start(void)
 
     // Enforce multicolor sprites.
     VIC.spr_mcolor = 0xffU;
+
+    // Generate a fresh random seed by using CIA1's 10th of a second since live as MSB, and VIC Raster Line as LSB.
+    uint16_t seed = ((uint16_t)CIA1.ta_lo) | VIC.rasterline;
+    // Seed cannot be zero otherwise LFSR fails to multiply.
+    rng_state = (seed != 0) ? seed : 0xace1U;
 }
 
 void Cleanup(void)
@@ -94,4 +116,17 @@ void UpdateSprite(uint8_t slot, uint8_t pointer, uint16_t x, uint8_t y, uint8_t 
     VIC.spr_hi_x = (VIC.spr_hi_x & ~(1U << slot)) | x_hi;
 
     VIC.spr_color[slot] = color;
+}
+
+// Fast 16-bit Galois LFSR
+uint8_t GetRandom8Bit(void)
+{
+    uint8_t lsb = rng_state & 1;
+    rng_state >>= 1;
+    if (lsb)
+    {
+        rng_state ^= 0xb400;
+    }
+    // XOR the high and low bytes for better 8-bit distrubtion (less bias)
+    return (uint8_t)(rng_state ^ (rng_state >> 8));
 }
