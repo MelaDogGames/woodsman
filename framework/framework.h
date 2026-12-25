@@ -46,6 +46,13 @@ typedef enum {
 
 // NOTE: Because Raylib has no interrupt callbacks during file loading (no async), we don't support IRQ loading screens.
 
+// Play 2-voice SID music.
+void PlaySong(uint16_t addr);
+// Play SID sound effects on voice 3.
+void PlaySFX(uint16_t addr);
+// Stop music and SFX during loading.
+void StopSIDSound(void);
+
 // Load a crunched file straight into C64 memory.  DO NOT USE FOR SAVE FILES, ONLY PROGRAMS OR ASSETS.
 void LoadCrunchedFile(uint8_t hexcodeFilename, uint16_t addr);
 // Load a binary file straight into C64 memory.
@@ -73,13 +80,6 @@ void SetMulticolors(uint8_t backgroundColor, uint8_t charColor1, uint8_t charCol
 void SetBorderColor(uint8_t borderColor);
 // Sets specifically the VIC Sprite Enable register, which only supports up to 8 slots.  That includes Raylib's emulated sprites.
 void EnableSprites(uint8_t enableMask);
-
-// Play 2-voice SID music.
-void PlaySong(uint16_t addr);
-// Play SID sound effects on voice 3.
-void PlaySFX(uint16_t addr);
-// Stop music and SFX during loading.
-void StopSIDSound(void);
 
 // Get current pressed key.
 bool GetC64KeyDown(C64KeyCode keyCode);

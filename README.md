@@ -16,7 +16,7 @@ I also had it assist in figuring out the loops to get char and sprite graphics o
 That said, the rest of the project (gameplay, Raylib integration), will all be human done, by me.  
 Now that the frustration is out of the way there's no need for Gemini beyond that point.
 
-At the end of the day, the project's total AI contribution will be something closer to 5%.  
+At the end of the day, the project's total AI contribution will be something closer to 30% in the code.  ART WILL NOT BE DONE WITH AI.
 
 For that reason AI commit requests will kindly be asked to be just as careful as me.  
 Do not Pull Request if it's not thoroughly tested, and already flexible.  I will reject Gemini Bombs.  
