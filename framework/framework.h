@@ -96,7 +96,7 @@ uint8_t GetRandom8Bit(void);
 // Useful for the while loop of the program.  Raylib does extra stuff beyond just its own exit checks.
 bool ShouldC64Exit(void);
 // Set the exit flag manually.
-bool RequestC64Exit(void);
+void RequestC64Exit(void);
 
 // REQUIRED AT START OF main().  This will enforce multicolor char and sprite mode, and disable KERNAL.
 void Start(void);

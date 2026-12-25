@@ -105,6 +105,11 @@ int main(void)
 
             StepColours();
         }
+
+        if (GetStickTrigger())
+        {
+            RequestC64Exit();
+        }
     }
 
     Cleanup();

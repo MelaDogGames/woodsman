@@ -64,6 +64,10 @@ void Start(void)
 void Cleanup(void)
 {
     POKE(CPU_PORT, KERNAL_BASIC_ON);
+    CLI();
+
+    // Now go KERNAL RESET.
+    __asm__ volatile ("jmp $fce2");
 }
 
 void Render(void)
@@ -129,4 +133,16 @@ uint8_t GetRandom8Bit(void)
     }
     // XOR the high and low bytes for better 8-bit distrubtion (less bias)
     return (uint8_t)(rng_state ^ (rng_state >> 8));
+}
+
+void RequestC64Exit(void)
+{
+    shouldExit = true;
+}
+
+bool GetStickTrigger(void)
+{
+    // Buttons are active LOW, not high.
+    // Control Port 2 is on PRA, not PRB.
+    return !(CIA1.pra & JOY_BTN_1_MASK);
 }

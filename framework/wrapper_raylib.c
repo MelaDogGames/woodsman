@@ -31,6 +31,8 @@ static const Color palette[16] = {
 *   INTERNAL VARIABLES
 *///--------------------------------------------------------
 
+static bool shouldClose = false;
+
 // Because this is global, it couldn't possibly cause stack overflow issues allocating on Playdate nor RPi Pico 2.
 static uint8_t vic_ram[16384] = {0};
 static uint8_t vic_color_ram[1024] = {0};
@@ -107,6 +109,7 @@ void Start(void)
     SetTargetFPS(50);
 
     InitWindow(384 * 2, 272 * 2, "Woodsman Demo");
+    SetExitKey(KEY_NULL);
 
     // Shaders can't accept Color.
     for (int i = 0; i < 16; i++) {
@@ -301,11 +304,6 @@ void Render(void)
     EndDrawing();
 }
 
-bool ShouldC64Exit(void)
-{
-    return WindowShouldClose();
-}
-
 void SetBorderColor(uint8_t borderColor)
 {
     currentBorderColor = borderColor;
@@ -342,4 +340,26 @@ uint8_t GetRandom8Bit(void)
 {
     // No modulo bias here, we divide evenly into the bits with this.
     return GetRandomValue(0, 255);
+}
+
+bool ShouldC64Exit(void)
+{
+    return WindowShouldClose() || shouldClose;
+}
+
+void RequestC64Exit(void)
+{
+    shouldClose = true;
+}
+
+bool GetStickTrigger(void)
+{
+    // Some platforms don't disconnect controllers cleanly.
+    bool gamepadButton = false;
+    if (IsGamepadAvailable(0))
+    {
+        gamepadButton = IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_DOWN);
+    }
+
+    return IsKeyPressed(KEY_LEFT_SHIFT) || gamepadButton;
 }
