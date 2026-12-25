@@ -14,6 +14,8 @@ typedef struct {
 } Sprite;
 
 
+
+
 /*----------------------------------------------------------
 *   INTERNAL CONSTANTS
 *///--------------------------------------------------------
@@ -24,7 +26,7 @@ static const Color palette[16] = {
     { 153, 105, 45, 255 }, { 103, 82, 0, 255 }, { 193, 129, 120, 255 }, { 96, 96, 96, 255 },
     { 138, 138, 138, 255 }, { 179, 236, 145, 255 }, { 134, 122, 222, 255 }, { 179, 179, 179, 255 }
 };
-
+static const float STICK_DEADZONE = 0.5f;
 
 
 /*----------------------------------------------------------
@@ -362,4 +364,63 @@ bool GetStickTrigger(void)
     }
 
     return IsKeyPressed(KEY_LEFT_SHIFT) || gamepadButton;
+}
+
+bool GetStickDown(C64StickCode stickCode)
+{
+    uint8_t current = C64_JOY_NONE;
+
+    if (IsGamepadAvailable(0))
+    {
+        float x = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X);
+        float y = GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_Y);
+
+        if (IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_FACE_UP)    || y < -STICK_DEADZONE) current |= C64_JOY_UP;
+        if (IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_FACE_DOWN)  || y >  STICK_DEADZONE) current |= C64_JOY_DOWN;
+        if (IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_FACE_LEFT)  || x < -STICK_DEADZONE) current |= C64_JOY_LEFT;
+        if (IsGamepadButtonDown(0, GAMEPAD_BUTTON_LEFT_FACE_RIGHT) || x >  STICK_DEADZONE) current |= C64_JOY_RIGHT;
+        if (IsGamepadButtonDown(0, GAMEPAD_BUTTON_RIGHT_FACE_DOWN))                        current |= C64_JOY_FIRE;
+    }
+
+    if (IsKeyDown(KEY_W) || IsKeyDown(KEY_UP) || IsKeyDown(KEY_KP_8))             current |= C64_JOY_UP;
+    if (IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_KP_4))           current |= C64_JOY_LEFT;
+    if (IsKeyDown(KEY_S) || IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_KP_2))           current |= C64_JOY_DOWN;
+    if (IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_KP_6))          current |= C64_JOY_RIGHT;
+    if (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_Z) || IsKeyDown(KEY_KP_0))     current |= C64_JOY_FIRE;
+
+    return (current & stickCode) == stickCode;
+}
+
+bool GetC64KeyDown(C64KeyCode keyCode)
+{
+    bool gamepadEquivalentDown = false;
+    if (IsGamepadAvailable(0))
+    {
+        switch (keyCode)
+        {
+            case C64_KEY_RIGHT_SHIFT: 
+                gamepadEquivalentDown = IsGamepadButtonDown(0, GAMEPAD_BUTTON_MIDDLE_RIGHT);
+                break;
+            case C64_KEY_SPACE:       
+                gamepadEquivalentDown = IsGamepadButtonDown(0, GAMEPAD_BUTTON_RIGHT_TRIGGER_1);
+                break;
+            default:                  
+                break;
+        }
+    }
+
+    bool keyboardDown = false;
+    switch (keyCode)
+    {
+        case C64_KEY_RIGHT_SHIFT: 
+            keyboardDown = IsKeyDown(KEY_RIGHT_SHIFT);
+            break;
+        case C64_KEY_SPACE:       
+            keyboardDown = IsKeyDown(KEY_SPACE);
+            break;
+        default:                  
+            break;
+    }
+
+    return gamepadEquivalentDown || keyboardDown;
 }

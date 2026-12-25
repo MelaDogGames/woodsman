@@ -98,15 +98,17 @@ int main(void)
         // Always the last step so we wait for end of inner frame.
         Render();
 
+
+        if (GetC64KeyDown(C64_KEY_SPACE))
         frames++;
-        if (frames >= 20)
+        if (frames >= 5)
         {
             frames = 0;
 
             StepColours();
         }
 
-        if (GetStickTrigger())
+        if (GetStickDown(C64_JOY_FIRE))
         {
             RequestC64Exit();
         }

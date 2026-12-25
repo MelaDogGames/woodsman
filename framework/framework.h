@@ -30,20 +30,18 @@
 
 // The only keycodes we needed for Woodsman.  Add more if you need more.
 typedef enum {
-    RIGHT_SHIFT = 0x34,
-    SPACE = 0x3C
+    C64_KEY_RIGHT_SHIFT = 0x34,
+    C64_KEY_SPACE = 0x3C
 } C64KeyCode;
 
+// For diagonals, check multiple.
 typedef enum {
-    NONE,
-    UP,
-    UP_RIGHT,
-    RIGHT,
-    DOWN_RIGHT,
-    DOWN,
-    DOWN_LEFT,
-    LEFT,
-    UP_LEFT
+    C64_JOY_NONE = 0x00,
+    C64_JOY_UP = 0x01,
+    C64_JOY_RIGHT = 0x02,
+    C64_JOY_DOWN = 0x04,
+    C64_JOY_LEFT = 0x08,
+    C64_JOY_FIRE = 0x10
 } C64StickCode;
 
 // NOTE: Because Raylib has no interrupt callbacks during file loading (no async), we don't support IRQ loading screens.
@@ -84,11 +82,9 @@ void PlaySFX(uint16_t addr);
 void StopSIDSound(void);
 
 // Get current pressed key.
-enum C64KeyCode GetKey(void);
+bool GetC64KeyDown(C64KeyCode keyCode);
 // Get current held joystick direction.
-enum C64StickCode GetStickDirection(void);
-// Get current stick trigger status.
-bool GetStickTrigger(void);
+bool GetStickDown(C64StickCode stickCode);
 
 // Uses the SID or Raylib's random range to return an 8-bit value.
 uint8_t GetRandom8Bit(void);

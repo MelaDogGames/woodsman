@@ -20,6 +20,17 @@
 
 
 /*----------------------------------------------------------
+*   INTERNAL CONSTANTS
+*///--------------------------------------------------------
+
+// Bit lookup table to avoid slow runtime bit-shifting on the 6502
+static const uint8_t BIT_MASK[8] = {
+    0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80
+};
+
+
+
+/*----------------------------------------------------------
 *   INTERNAL VARIABLES
 *///--------------------------------------------------------
 
@@ -140,9 +151,34 @@ void RequestC64Exit(void)
     shouldExit = true;
 }
 
-bool GetStickTrigger(void)
+bool GetStickDown(C64StickCode stickCode)
 {
+    // Set back to input.
+    CIA1.ddra = 0x00;
+
     // Buttons are active LOW, not high.
     // Control Port 2 is on PRA, not PRB.
-    return !(CIA1.pra & JOY_BTN_1_MASK);
+    return !(CIA1.pra & stickCode);
+}
+
+bool GetC64KeyDown(C64KeyCode keyCode)
+{
+    uint8_t col_mask = BIT_MASK[keyCode >> 3];
+    uint8_t row_mask = BIT_MASK[keyCode & 0x07];
+    bool pressed;
+
+    // Set Port A as outputs (columns) and Port B as inputs (rows)
+    CIA1.ddra = 0xFF;
+    CIA1.ddrb = 0x00;
+
+    // Drive target column LOW (0), all others HIGH (1)
+    CIA1.pra = ~col_mask;
+
+    // Row bit reads LOW (0) if the switch is closed
+    pressed = !(CIA1.prb & row_mask);
+
+    // Restore Port A high to avoid phantom reads / joystick interference
+    CIA1.pra = 0xFF;
+
+    return pressed;
 }
