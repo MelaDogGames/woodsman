@@ -29,3 +29,40 @@ Most dependencies are pulled with `git submodule update --recursive` in here, bu
 - Git
 - LLVM-MOS-SDK (much too large to submodule into this project, no point!  MUST be the SDK or header files will be missing.)
 
+# Features
+The `framework/framework.h` header is a great place to see what all is supported by your game development.  
+You should place your game into the `game` folder.
+
+## Cross Platform Wrapper Features
+- [x] Input
+- [x] Multicolor
+- [x] Sprites
+- [x] Random
+- [x] Stable Raster
+- [ ] Char Put
+- [ ] Fastloading
+- [ ] Fastsaving
+- [ ] Playing SID
+- [ ] Crunched Loading
+- [ ] Sprite Multiplexing
+- [ ] Hi-Res
+
+## Shared Library Features
+- [ ] AABB Collision
+- [ ] Trace Collision
+- [ ] Char Object
+- [ ] Char Temp Swap
+- [ ] Text Put
+
+# C64 Memory Map
+- $0000 - $01FF system mem. 
+- $0200 - $07FF save file area. 
+- $0800 - $3FFF game code (14K LIMIT, INCLUDES HEAP) 
+- $4000 - $47FF screen front and back buffer (playfield and “background swap space”) 
+- $4800 - $4FFF menu char mem 
+- $5000 - $57FF playfield char mem (swappable 2K) 
+- $5800 - $7FFF sprite mem (swappable 10K) 
+- $8000 - $AFFF SID music/sfx space (12K) 
+- $B000 - $BFFF C stack (WARNING: LLVM-MOS DOES NOT KEEP LIMIT) 
+- $C000 - $CFFF Covert Bitops Loader and [TODO: SID Player] resident area 
+- $D000 - $DFFF system mem 

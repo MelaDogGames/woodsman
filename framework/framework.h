@@ -63,8 +63,11 @@ void SaveFile(uint8_t hexcodeFilename, uint16_t addr);
 // Sets where on the screen it will change between char roms.  On C64 this is IRQ, on Raylib this forces the raster emulator to understand where to draw the next rectangle.
 void SetScreenSplit(uint16_t line);
 
-// The game engine is rigged to always put VIC at $4000.  This makes Raylib implementation more explicit than constantly emulating memory.
-// On the C64, it waits until end of screen IRQ.  On Raylib, it emulates rasterization immediately.
+/* 
+* REQUIRED SOMEWHERE IN while(ShouldC64Exit()) { }.
+* The game engine is rigged to always put VIC at $4000.  This makes Raylib implementation more explicit than constantly emulating memory.
+* On the C64, it waits until end of screen IRQ.  On Raylib, it emulates rasterization immediately.
+*/
 void Render(void);
 /* 
 * Write directly to sprite registers, automatically splitting 9-bit coordinates etc.  
@@ -89,7 +92,7 @@ bool GetStickDown(C64StickCode stickCode);
 // Uses the SID or Raylib's random range to return an 8-bit value.
 uint8_t GetRandom8Bit(void);
 
-// Useful for the while loop of the program.  Raylib does extra stuff beyond just its own exit checks.
+// REQUIRED IN while() LOOP OF GAME.  Raylib does extra stuff beyond just its own exit checks.
 bool ShouldC64Exit(void);
 // Set the exit flag manually.
 void RequestC64Exit(void);
