@@ -101,8 +101,28 @@ ProcessorPort   = $01
 ; And now we include the loader itself so it's resident here.
     include "../c64loader/config.s"
     include "../c64loader/loader.s"
+    include "../c64loader/loadunpacked.s"
     include "../c64loader/loadexomizer3.s"
     include "../c64loader/loaderinit.s"
 
     align 256
 depackBuffer:   ds.b 256
+
+; A jump table straight to the loader's relative routines to make it dead easy to code into C via LLVM-MOS.
+; Params for SaveFile: 
+; zpSrcLo = $06
+; zpSrcHi = $07
+; zpBitsLo = $08
+; zpBitsHi = $09
+
+    org $cffa
+
+CJumpTable:
+    ; The comments to the right note the exact address to jump to in C.
+    ; DO NOT MODIFY THE ORDER IF YOU DON'T WANNA BREAK LoadCrunchedFile (etc) IN WRAPPER
+    jmp LoadExomizer3Raw    ;jsr $cffa
+    jmp LoadUnpackedRaw     ;jsr $cffc
+    jmp SaveFile            ;jsr $cffe
+CJumpTableEnd:
+
+    org $d000

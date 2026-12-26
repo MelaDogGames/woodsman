@@ -27,11 +27,20 @@ Most dependencies are pulled with `git submodule update --recursive` in here, bu
 
 - CMake
 - Git
+- GCC/Clang (obvious why it's not included.)
 - LLVM-MOS-SDK (much too large to submodule into this project, no point!  MUST be the SDK or header files will be missing.)
 
 # Features
 The `framework/framework.h` header is a great place to see what all is supported by your game development.  
 You should place your game into the `game` folder.
+This framework is NOT a true C64 emulator.  We do not ship any roms, just emulating the VIC itself.
+The "CPU side of things" is compiled directly to x86 like any other program.
+Except for the C64 target to LLVM-MOS, of course.
+
+## IMPORTANT CAVEATS
+NOTE, SAVE FILES ARE NAMED F8 TO FF, DO NOT USE FOR YOUR ASSET NAMES.
+YOU MUST NAME YOUR ASSET FILES IN HEX.
+
 
 ## Cross Platform Wrapper Features
 - [x] Input
@@ -39,13 +48,15 @@ You should place your game into the `game` folder.
 - [x] Sprites
 - [x] Random
 - [x] Stable Raster
-- [ ] Char Put
-- [ ] Fastloading
-- [ ] Fastsaving
+- [x] Crunched Loading
+- [x] Char Put
+- [ ] Fastloading Saves
+- [ ] Fastsaving Saves
 - [ ] Playing SID
-- [ ] Crunched Loading
+- [ ] REU
 - [ ] Sprite Multiplexing
 - [ ] Hi-Res
+- [ ] Code Chainloading
 
 ## Shared Library Features
 - [ ] AABB Collision
@@ -63,6 +74,7 @@ You should place your game into the `game` folder.
 - $5000 - $57FF playfield char mem (swappable 2K) 
 - $5800 - $7FFF sprite mem (swappable 10K) 
 - $8000 - $AFFF SID music/sfx space (12K) 
-- $B000 - $BFFF C stack (WARNING: LLVM-MOS DOES NOT KEEP LIMIT) 
+- $B000 - $B3FF Color RAM swap buffer (TODO: move to CFFF later if we can fit it)
+- $B400 - $BFFF C stack (WARNING: LLVM-MOS DOES NOT KEEP LIMIT) 
 - $C000 - $CFFF Covert Bitops Loader and [TODO: SID Player] resident area 
-- $D000 - $DFFF system mem 
+- $D000 - $FFFF system mem (KERNAL remains assumed, even though disabled, just in case Covert Bitops Loader falls back.)

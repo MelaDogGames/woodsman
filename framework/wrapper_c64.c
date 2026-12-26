@@ -7,15 +7,48 @@
 *   INTERNAL DEFINES
 *///--------------------------------------------------------
 
-#define CPU_DDR  (0x0000U)
-#define CPU_PORT (0x0001U)
+#define CPU_DDR  (0x00U)
+#define CPU_PORT (0x01U)
 #define KERNAL_BASIC_ON (0x37U)
 #define KERNAL_BASIC_OFF (0x35U)
 #define KERNAL_ON_NO_BASIC (0x36U)
 #define SCREEN_FRONT (0x4000U)
 #define SCREEN_BACK (0x4400U)
+#define COLOR_FRONT (0xd800U)
+#define COLOR_BACK (0xb000U)
 #define CHAR_MENU (0x4800U)
 #define CHAR_LEVEL (0x5000U)
+
+// Some static const arrays need to stay out of zero page, otherwise register spilling becomes too common after LTO.
+#define NO_ZP_RODATA __attribute__((section(".rodata.nozp")))
+
+// Used for char sets so it optimizes down to as few LDA and STA as possible.
+#define ROW_LO_TABLE(BASE) { \
+    (uint8_t)((BASE) +   0), (uint8_t)((BASE) +  40), (uint8_t)((BASE) +  80), \
+    (uint8_t)((BASE) + 120), (uint8_t)((BASE) + 160), (uint8_t)((BASE) + 200), \
+    (uint8_t)((BASE) + 240), (uint8_t)((BASE) + 280), (uint8_t)((BASE) + 320), \
+    (uint8_t)((BASE) + 360), (uint8_t)((BASE) + 400), (uint8_t)((BASE) + 440), \
+    (uint8_t)((BASE) + 480), (uint8_t)((BASE) + 520), (uint8_t)((BASE) + 560), \
+    (uint8_t)((BASE) + 600), (uint8_t)((BASE) + 640), (uint8_t)((BASE) + 680), \
+    (uint8_t)((BASE) + 720), (uint8_t)((BASE) + 760), (uint8_t)((BASE) + 800), \
+    (uint8_t)((BASE) + 840), (uint8_t)((BASE) + 880), (uint8_t)((BASE) + 920), \
+    (uint8_t)((BASE) + 960)  \
+}
+// Used for char sets so it optimizes down to as few LDA and STA as possible.
+#define ROW_HI_TABLE(BASE) { \
+    (uint8_t)(((BASE) +   0) >> 8), (uint8_t)(((BASE) +  40) >> 8), (uint8_t)(((BASE) +  80) >> 8), \
+    (uint8_t)(((BASE) + 120) >> 8), (uint8_t)(((BASE) + 160) >> 8), (uint8_t)(((BASE) + 200) >> 8), \
+    (uint8_t)(((BASE) + 240) >> 8), (uint8_t)(((BASE) + 280) >> 8), (uint8_t)(((BASE) + 320) >> 8), \
+    (uint8_t)(((BASE) + 360) >> 8), (uint8_t)(((BASE) + 400) >> 8), (uint8_t)(((BASE) + 440) >> 8), \
+    (uint8_t)(((BASE) + 480) >> 8), (uint8_t)(((BASE) + 520) >> 8), (uint8_t)(((BASE) + 560) >> 8), \
+    (uint8_t)(((BASE) + 600) >> 8), (uint8_t)(((BASE) + 640) >> 8), (uint8_t)(((BASE) + 680) >> 8), \
+    (uint8_t)(((BASE) + 720) >> 8), (uint8_t)(((BASE) + 760) >> 8), (uint8_t)(((BASE) + 800) >> 8), \
+    (uint8_t)(((BASE) + 840) >> 8), (uint8_t)(((BASE) + 880) >> 8), (uint8_t)(((BASE) + 920) >> 8), \
+    (uint8_t)(((BASE) + 960) >> 8)  \
+}
+
+// Map directly to the Y addressing mode by putting the row directly in a zero page pair.
+#define MAKE_PTR(lo, hi) ((volatile uint8_t *)((uint16_t)(lo) | ((uint16_t)(hi) << 8)))
 
 
 
@@ -24,9 +57,17 @@
 *///--------------------------------------------------------
 
 // Bit lookup table to avoid slow runtime bit-shifting on the 6502
-static const uint8_t BIT_MASK[8] = {
+NO_ZP_RODATA static const uint8_t BIT_MASK[8] = {
     0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80
 };
+
+// All four buffers are $xx00-aligned, so they all share the exact same 25 low bytes!
+// Don't allow LLVM-MOS to have to poll the table multiple times since they're all separate memory areas.
+NO_ZP_RODATA static const uint8_t rowLo[25]          = ROW_LO_TABLE(SCREEN_FRONT);
+NO_ZP_RODATA static const uint8_t scrFrontRowHi[25]  = ROW_HI_TABLE(SCREEN_FRONT);
+NO_ZP_RODATA static const uint8_t colFrontRowHi[25]  = ROW_HI_TABLE(COLOR_FRONT);
+NO_ZP_RODATA static const uint8_t scrBackRowHi[25]   = ROW_HI_TABLE(SCREEN_BACK);
+NO_ZP_RODATA static const uint8_t colBackRowHi[25]   = ROW_HI_TABLE(COLOR_BACK);
 
 
 
@@ -36,6 +77,13 @@ static const uint8_t BIT_MASK[8] = {
 
 static bool shouldExit = false;
 static uint16_t rng_state = 0xace1U; // Fallback non-zero seed.
+
+
+
+/*----------------------------------------------------------
+*   INTERNAL FUNCTIONS
+*///--------------------------------------------------------
+
 
 
 
@@ -181,4 +229,100 @@ bool GetC64KeyDown(C64KeyCode keyCode)
     CIA1.pra = 0xFF;
 
     return pressed;
+}
+
+void LoadAsset(uint8_t hexcodeFilename, uint16_t addr)
+{
+    if ((addr < 0x4000U) || (addr > 0xafffU))
+    {
+        return;
+    }
+
+    uint8_t destLo = (uint8_t)addr;
+    uint8_t destHi = (uint8_t)(addr >> 8);
+
+    // Covert Bitops Loader jump table puts 0xcffa as LoadExomizer3Raw
+    asm volatile (
+        "clc\n\t"
+        "cld\n\t"
+        "jsr 0xcffa"
+        : "+a"(hexcodeFilename), "+x"(destLo), "+y"(destHi)
+        :
+        : "c", "v", "memory"
+    );
+
+    // Just in case of fallback...
+    POKE(CPU_PORT, KERNAL_BASIC_OFF);
+}
+
+void LoadSlot(uint8_t slot)
+{
+    uint8_t slotMasked = slot & 7;
+    uint8_t finalSlot = 0xf8U + slotMasked;
+
+    // Save files always go between $0200 and $07ff
+    // Covert Bitops Loader jump table puts 0xcffc as LoadUnpackedRaw
+    asm volatile (
+        "ldx #0x00\n\t"
+        "ldy #0x04\n\t"
+        "clc\n\t"
+        "cld\n\t"
+        "jsr 0xcffc"
+        : "+a"(finalSlot)
+        :
+        : "x", "y", "c", "v", "memory"
+    );
+
+    // Just in case of fallback...
+    POKE(CPU_PORT, KERNAL_BASIC_OFF);
+}
+
+void SaveSlot(uint8_t slot)
+{
+    uint8_t slotMasked = slot & 7;
+    uint8_t finalSlot = 0xf8U + slotMasked;
+
+    // We save 768 byte wide save files.  Reliably.
+    // Save files always go between $0200 and $07ff
+    // Covert Bitops Loader jump table puts 0xcffe as SaveFile
+    asm volatile (
+        "ldx #0x00\n\t"
+        "ldy #0x03\n\t"
+        "stx 0x06\n\t"
+        "sty 0x07\n\t"
+        "ldx #0xff\n\t"
+        "ldy #0x05\n\t"
+        "stx 0x08\n\t"
+        "stx 0x09\n\t"
+        "clc\n\t"
+        "cld\n\t"
+        "jsr 0xcffe"
+        : "+a"(finalSlot)
+        :
+        : "x", "y", "c", "v", "memory"
+    );
+
+    // Just in case of fallback...
+    POKE(CPU_PORT, KERNAL_BASIC_OFF);
+}
+
+void SetChar(const uint8_t newChar, const uint8_t x, const uint8_t y, const uint8_t color)
+{
+    const uint8_t lo = rowLo[y];
+    MAKE_PTR(lo, scrFrontRowHi[y])[x] = newChar;
+    MAKE_PTR(lo, colFrontRowHi[y])[x] = color;
+}
+
+void PushCharToSwap(const uint8_t x, const uint8_t y)
+{
+    const uint8_t lo = rowLo[y];
+    MAKE_PTR(lo, scrBackRowHi[y])[x] = MAKE_PTR(lo, scrFrontRowHi[y])[x];
+    MAKE_PTR(lo, colBackRowHi[y])[x] = MAKE_PTR(lo, colFrontRowHi[y])[x] & 0x0F;
+}
+
+void RestoreChar(const uint8_t x, const uint8_t y)
+{
+    const uint8_t lo = rowLo[y];
+    MAKE_PTR(lo, scrFrontRowHi[y])[x] = MAKE_PTR(lo, scrBackRowHi[y])[x];
+    MAKE_PTR(lo, colFrontRowHi[y])[x] = MAKE_PTR(lo, colBackRowHi[y])[x];
 }

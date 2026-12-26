@@ -1,5 +1,9 @@
 #include "framework.h"
 #include "raylib.h"
+#include "exodecrunch.h"
+
+#include <stdio.h>
+#include <string.h>
 
 /*----------------------------------------------------------
 *   INTERNAL TYPEDEFS
@@ -11,8 +15,7 @@ typedef struct {
     uint8_t  color;    // Individual sprite color (0..15)
     bool     expandX;  // Double width (48px)
     bool     expandY;  // Double height (42px)
-} Sprite;
-
+} SpriteRenderRegister;
 
 
 
@@ -27,6 +30,8 @@ static const Color palette[16] = {
     { 138, 138, 138, 255 }, { 179, 236, 145, 255 }, { 134, 122, 222, 255 }, { 179, 179, 179, 255 }
 };
 static const float STICK_DEADZONE = 0.5f;
+static const uint16_t currentScreenStart = 0x0000U;
+static const uint16_t currentScreenBackStart = 0x0400U;
 
 
 /*----------------------------------------------------------
@@ -36,8 +41,18 @@ static const float STICK_DEADZONE = 0.5f;
 static bool shouldClose = false;
 
 // Because this is global, it couldn't possibly cause stack overflow issues allocating on Playdate nor RPi Pico 2.
-static uint8_t vic_ram[16384] = {0};
-static uint8_t vic_color_ram[1024] = {0};
+static uint8_t saveRam[768] = {0};
+
+// Because this is global, it couldn't possibly cause stack overflow issues allocating on Playdate nor RPi Pico 2.
+static uint8_t sidRam[12288] = {0};
+
+// Because this is global, it couldn't possibly cause stack overflow issues allocating on Playdate nor RPi Pico 2.
+static uint8_t vicRam[16384] = {0};
+// Because this is global, it couldn't possibly cause stack overflow issues allocating on Playdate nor RPi Pico 2.
+static uint8_t vicColorRam[1024] = {0};
+// Because this is global, it couldn't possibly cause stack overflow issues allocating on Playdate nor RPi Pico 2.
+static uint8_t vicColorSwapRam[1024] = {0};
+// Because this is global, it couldn't possibly cause stack overflow issues allocating on Playdate nor RPi Pico 2.
 static uint8_t vicAtlasPixels[128 * 1024]; // Temporary buffer.
 static Texture2D vicBankAsTexture = {0};
 static RenderTexture2D renderTexture = {0};
@@ -53,8 +68,6 @@ static int locSpMc0 = 0;
 static int locSpMc1 = 0;
 static Vector4 paletteVec4[16];
 
-static uint16_t currentScreenStart = 0x0000U;
-static uint16_t currentScreenBackStart = 0x0400U;
 static uint16_t currentCharStart = 0x0800U;
 static uint8_t currentBorderColor = C64_LIGHTBLUE;
 
@@ -65,7 +78,7 @@ static int currentBGColor2 = C64_RED;
 static int currentSpMc0 = C64_PURPLE;
 static int currentSpMc1 = C64_BLACK;
 
-static Sprite spriteRenderRegisters[8] = {
+static SpriteRenderRegister spriteRenderRegisters[8] = {
     { .enabled = false, .x = 0, .y = 0, .color = C64_WHITE,     .expandX = false, .expandY = false }, // Sprite 0
     { .enabled = false, .x = 0, .y = 0, .color = C64_RED,       .expandX = false, .expandY = false }, // Sprite 1
     { .enabled = false, .x = 0, .y = 0, .color = C64_CYAN,      .expandX = false, .expandY = false }, // Sprite 2
@@ -82,12 +95,13 @@ static Sprite spriteRenderRegisters[8] = {
 *   INTERNAL FUNCTIONS
 *///--------------------------------------------------------
 
-static Color VICColorToRaylibColor(uint8_t color)
+static inline Color VICColorToRaylibColor(uint8_t color)
 {
     // Only the right nibble has the color, everything else is garbage in this hi-res example.
     uint8_t colorIndex = color & 0b00001111;
     return palette[colorIndex];
 }
+
 
 
 
@@ -101,11 +115,11 @@ void Start(void)
         // VICE-style short-period DRAM init pattern (00 00 FF FF FF FF 00 00...)
         // Every 8-byte character glyph gets striped rows, matching VICE's $4000 view
         uint8_t base = ((i + 2U) & 0x04U) ? 0xFFU : 0x00U;
-        vic_ram[i] = base;
+        vicRam[i] = base;
     }
 
     for (uint16_t c = 0; c < 1024; c++) {
-        vic_color_ram[c] = C64_LIGHTBLUE;
+        vicColorRam[c] = C64_LIGHTBLUE;
     }
 
     SetTargetFPS(50);
@@ -160,7 +174,7 @@ void Render(void)
     for (uint16_t tile = 0; tile < 2048; tile++) {
         uint16_t tileX = (tile & 0x0FU) << 3U;
         uint16_t tileY = (tile >> 4U) << 3U;
-        const uint8_t *glyph = &vic_ram[tile << 3U];
+        const uint8_t *glyph = &vicRam[tile << 3U];
 
         for (uint8_t row = 0; row < 8; row++) {
             uint8_t byte = glyph[row];
@@ -205,8 +219,8 @@ void Render(void)
 
         uint8_t col = 0, row = 0;
         for (uint16_t i = 0; i < 1000; i++) {
-            uint8_t screenCode = vic_ram[currentScreenStart + i];
-            uint8_t colorCode  = vic_color_ram[i] & 0x0fU;
+            uint8_t screenCode = vicRam[currentScreenStart + i];
+            uint8_t colorCode  = vicColorRam[i] & 0x0fU;
 
             Rectangle src = {
                 .x = (float)((screenCode & 0x0fU) << 3U),
@@ -240,11 +254,11 @@ void Render(void)
 
         // Loop 7 -> 0 so Sprite 0 has highest visual priority
         for (int s = 7; s >= 0; s--) {
-            const Sprite* sp = &spriteRenderRegisters[s];
+            const SpriteRenderRegister* sp = &spriteRenderRegisters[s];
             if (!sp->enabled) continue;
 
-            // Sprite data pointer at end of current screen RAM in vic_ram ($03F8..$03FF)
-            uint8_t ptr = vic_ram[currentScreenStart + 0x03F8U + s];
+            // Sprite data pointer at end of current screen RAM in vicRam ($03F8..$03FF)
+            uint8_t ptr = vicRam[currentScreenStart + 0x03F8U + s];
 
             Rectangle src = {
                 .x = (float)((ptr & 0x01U) << 6U),
@@ -332,7 +346,7 @@ void EnableSprites(uint8_t enableMask)
 
 void UpdateSprite(uint8_t slot, uint8_t pointer, uint16_t x, uint8_t y, uint8_t color)
 {
-    vic_ram[currentScreenStart + SCREEN_SPRITE_START] = pointer;
+    vicRam[currentScreenStart + SCREEN_SPRITE_START] = pointer;
     spriteRenderRegisters[slot].x = x;
     spriteRenderRegisters[slot].y = y;
     spriteRenderRegisters[slot].color = color;
@@ -404,8 +418,6 @@ bool GetC64KeyDown(C64KeyCode keyCode)
             case C64_KEY_SPACE:       
                 gamepadEquivalentDown = IsGamepadButtonDown(0, GAMEPAD_BUTTON_RIGHT_TRIGGER_1);
                 break;
-            default:                  
-                break;
         }
     }
 
@@ -418,9 +430,121 @@ bool GetC64KeyDown(C64KeyCode keyCode)
         case C64_KEY_SPACE:       
             keyboardDown = IsKeyDown(KEY_SPACE);
             break;
-        default:                  
-            break;
     }
 
     return gamepadEquivalentDown || keyboardDown;
+}
+
+void LoadAsset(uint8_t hexcodeFilename, uint16_t addr)
+{
+    if ((addr < 0x4000U) || (addr > 0xAFFFU))
+    {
+        return;
+    }
+
+    char assetPath[64];
+    snprintf(assetPath, sizeof(assetPath), "assets/%02x.bin", hexcodeFilename);
+
+    int dataSize = 0;
+    uint8_t *outData = LoadFileData(assetPath, &dataSize);
+
+    if (outData == NULL)
+    { 
+        return;
+    }
+
+    uint16_t vicMemStart = 0, vicMemLength = 0;
+    uint16_t sidMemStart = 0, sidMemLength = 0;
+
+    if (addr >= 0x8000U)
+    {
+        sidMemStart = addr - 0x8000U;
+        sidMemLength = (uint16_t)dataSize;
+    }
+    else if (addr >= 0x4000U && ((uint32_t)addr + (uint32_t)dataSize) > 0x8000UL)
+    {
+        vicMemStart = addr - 0x4000U;
+        vicMemLength = 0x8000U - addr;
+        sidMemStart = 0;
+        sidMemLength = (uint16_t)((size_t)dataSize - vicMemLength);
+    }
+    else if (addr >= 0x4000U)
+    {
+        vicMemStart = addr - 0x4000U;
+        vicMemLength = (uint16_t)dataSize;
+    }
+
+    if (vicMemLength > 0 && ((size_t)vicMemStart + vicMemLength) <= sizeof(vicRam))
+    {
+        memcpy(&vicRam[vicMemStart], outData, vicMemLength);
+    }
+
+    if (sidMemLength > 0 && ((size_t)sidMemStart + sidMemLength) <= sizeof(sidRam))
+    {
+        memcpy(&sidRam[sidMemStart], outData + vicMemLength, sidMemLength);
+    }
+
+    UnloadFileData(outData);
+}
+
+void SaveSlot(uint8_t slot)
+{
+    char nameBuffer[14];
+
+    // String format with 0x dropped.
+    snprintf(nameBuffer, sizeof(nameBuffer), "assets/%02X.prg", slot);
+
+    const char* hexFileName = nameBuffer;
+
+    SaveFileData(hexFileName, saveRam, 768);
+}
+
+void LoadSlot(uint8_t slot)
+{
+    char nameBuffer[14];
+
+    // String format with 0x dropped.
+    snprintf(nameBuffer, sizeof(nameBuffer), "assets/%02X.prg", slot);
+
+    const char* hexFileName = nameBuffer;
+
+    // Raylib lets us get the size of the full file.
+    int dataSize = 0;
+    uint8_t* outData = LoadFileData(hexFileName, &dataSize);
+
+    if (outData != NULL)
+    {
+        if (dataSize >= 768)
+        {
+            memcpy(outData, saveRam, 768);
+        }
+        else
+        {
+            // Use the zeroed array as a way to generate a new save file.  Saves CMakeLists some complexity.
+            SaveSlot(slot); 
+        }
+
+        UnloadFileData(outData);
+    }
+}
+
+void SetChar(const uint8_t newChar, const uint8_t x, const uint8_t y, const uint8_t color)
+{
+    const uint16_t characterAddress = x + (y * 40);
+    vicRam[characterAddress] = newChar;
+    vicColorRam[characterAddress] = color;
+}
+
+void PushCharToSwap(const uint8_t x, const uint8_t y)
+{
+    const uint16_t characterAddress = x + (y * 40);
+    vicRam[characterAddress + currentScreenBackStart] = vicRam[characterAddress];
+    vicColorSwapRam[characterAddress] = vicColorRam[characterAddress];
+}
+
+void RestoreChar(const uint8_t x, const uint8_t y)
+{
+    const uint16_t characterAddress = x + (y * 40);
+    vicRam[characterAddress] = vicRam[characterAddress + currentScreenBackStart];
+    vicColorSwapRam[characterAddress] = vicColorRam[characterAddress];
 }

@@ -9,7 +9,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define SCREEN_SPRITE_START 0x07f8U
+#define MENU_CHAR             0x4800U
+#define SCREEN_SPRITE_START   0x07f8U
 
 #define C64_BLACK             0x00
 #define C64_WHITE             0x01
@@ -27,6 +28,15 @@
 #define C64_LIGHTGREEN        0x0D
 #define C64_LIGHTBLUE         0x0E
 #define C64_GRAY3             0x0F
+// Multicolor characters actually use the first 8 in the palette.
+#define C64_MCBLACK           0x08
+#define C64_MCWHITE           0x09
+#define C64_MCRED             0x0A
+#define C64_MCCYAN            0x0B
+#define C64_MCPURPLE          0x0C
+#define C64_MCGREEN           0x0D
+#define C64_MCBLUE            0x0E
+#define C64_MCYELLOW          0x0F
 
 // The only keycodes we needed for Woodsman.  Add more if you need more.
 typedef enum {
@@ -53,12 +63,19 @@ void PlaySFX(uint16_t addr);
 // Stop music and SFX during loading.
 void StopSIDSound(void);
 
-// Load a crunched file straight into C64 memory.  DO NOT USE FOR SAVE FILES, ONLY PROGRAMS OR ASSETS.
-void LoadCrunchedFile(uint8_t hexcodeFilename, uint16_t addr);
-// Load a binary file straight into C64 memory.
-void LoadFile(uint8_t hexcodeFilename, uint16_t addr);
-// Save a binary file straight from C64 memory.  WARNING: on C64, Covert Bitops Loader requires the file already exist at the same size!
-void SaveFile(uint8_t hexcodeFilename, uint16_t addr);
+/*
+* Load a crunched file straight into C64 memory.  ONLY ASSETS.
+* The Raylib side of the wrapper will ASSUME ADDRESS BETWEEN $4000 AND $AFFF (VIC AND SID MEMORY)
+*/
+void LoadAsset(uint8_t hexcodeFilename, uint16_t addr);
+// Load a SAVE FILE straight into C64 memory.  YOU HAVE FILENAMES $f8 TO $ff AVAILABLE
+void LoadSlot(uint8_t slot);
+/*
+* Save a SAVE FILE straight from C64 memory.  
+* WARNING: on C64, Covert Bitops Loader requires the file already exist at the same size! 
+* YOU HAVE FILENAMES $f8 TO $ff AVAILABLE
+*/
+void SaveSlot(uint8_t slot);
 
 // Sets where on the screen it will change between char roms.  On C64 this is IRQ, on Raylib this forces the raster emulator to understand where to draw the next rectangle.
 void SetScreenSplit(uint16_t line);
@@ -83,6 +100,12 @@ void SetMulticolors(uint8_t backgroundColor, uint8_t charColor1, uint8_t charCol
 void SetBorderColor(uint8_t borderColor);
 // Sets specifically the VIC Sprite Enable register, which only supports up to 8 slots.  That includes Raylib's emulated sprites.
 void EnableSprites(uint8_t enableMask);
+
+// Set a character on the FRONT BUFFER.
+void SetChar(const uint8_t newChar, const uint8_t x, const uint8_t y, const uint8_t color);
+void PushCharToSwap(const uint8_t x, const uint8_t y);
+// Restore a character from the SWAP BUFFER.  Useful for temporary text displays that need to restore tiles behind them.
+void RestoreChar(const uint8_t x, const uint8_t y);
 
 // Get current pressed key.
 bool GetC64KeyDown(C64KeyCode keyCode);

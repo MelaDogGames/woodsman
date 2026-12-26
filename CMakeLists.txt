@@ -92,14 +92,16 @@ list(TRANSFORM GAME_INC_FLAGS PREPEND -I)
 set(GAME_RAW_PRG "${CMAKE_CURRENT_BINARY_DIR}/game.prg")
 set(GAME_02_PRG  "${CMAKE_CURRENT_BINARY_DIR}/02.prg")
 
-# Compile game/main.c with llvm-mos (capping C stack at $BFFF below the $C000 loader)
+# Compile game/main.c with llvm-mos 
+# Capping C stack at $BFFF below the $C000 loader
+# It also caps the ZP optimizations to 96 bytes.
 add_custom_command(
     OUTPUT "${GAME_RAW_PRG}"
     COMMAND "${LLVM_MOS_CLANG}"
             -DNDEBUG
-            -Wl,--strip-all
             -Os
             -flto
+            -mlto-zp=90
             ${GAME_INC_FLAGS}
             -T "${CMAKE_SOURCE_DIR}/game/link.ld"
             ${GAME_SRC}
@@ -118,6 +120,49 @@ add_custom_command(
     COMMENT "Crunching game.prg -> 02.prg with Exomizer"
     VERBATIM
 )
+
+# Collect all .chr and .sid files in assets/ (re-checks automatically if files are added/removed)
+file(GLOB RAW_ASSETS CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/*.chr"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/*.sid"
+)
+
+set(CRUNCHED_ASSETS "")
+set(C1541_ASSET_ARGS "")
+# Raylib is going to get the assets raw, no crunching required.
+set(RAYLIB_COPY_ASSET_CMDS "")
+
+foreach(ASSET_IN IN LISTS RAW_ASSETS)
+    # Strip directory and .chr/.sid extension (e.g., "assets/03.sid" -> "03")
+    get_filename_component(ASSET_NAME "${ASSET_IN}" NAME_WE)
+    string(TOLOWER "${ASSET_NAME}" C64_FILE_NAME)
+
+    # Output crunched file with .prg extension
+    set(ASSET_OUT "${CMAKE_CURRENT_BINARY_DIR}/${C64_FILE_NAME}.prg")
+
+    add_custom_command(
+        OUTPUT "${ASSET_OUT}"
+        COMMAND "${EXOMIZER_EXE}" raw -B -T4 -M256 -P-32 -c "${ASSET_IN}" -o "${ASSET_OUT}"
+        DEPENDS "${EXOMIZER_EXE}" "${ASSET_IN}"
+        COMMENT "Crunching ${ASSET_NAME} -> ${C64_FILE_NAME}.prg with Exomizer"
+        VERBATIM
+    )
+
+    list(APPEND CRUNCHED_ASSETS "${ASSET_OUT}")
+
+    # Add -write <host_file.prg> <d64_name.prg> to c1541 argument list
+    list(APPEND C1541_ASSET_ARGS -write "${ASSET_OUT}" "${C64_FILE_NAME}.prg")
+
+    # Uncrunched .bin copy command for raylib build (e.g., "assets/03.sid" -> "assets/03.bin")
+    list(APPEND RAYLIB_COPY_ASSET_CMDS
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${ASSET_IN}"
+            "$<TARGET_FILE_DIR:c64_project>/assets/${C64_FILE_NAME}.bin"
+    )
+endforeach()
+
+# Ensures CMake runs all asset crunch commands during a normal build
+add_custom_target(crunch_assets ALL DEPENDS ${CRUNCHED_ASSETS})
 
 add_custom_target(build_game ALL DEPENDS "${GAME_02_PRG}")
 add_dependencies(build_game exomizer_build)
@@ -176,7 +221,8 @@ add_custom_command(
             -write "${GAME_02_PRG}" "02"
             -write "${LOADER_LICENSE_PRG}" "loadlicense"
             -write "${LICENSE_PRG}" "license"
-    DEPENDS "${LOADER_PRG}" "${MAIN_PRG}" "${GAME_02_PRG}" "${LOADER_LICENSE_SRC}" "${LICENSE_SRC}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/to_petscii.cmake"
+            ${C1541_ASSET_ARGS}
+    DEPENDS "${LOADER_PRG}" "${MAIN_PRG}" "${GAME_02_PRG}" "${LOADER_LICENSE_SRC}" "${LICENSE_SRC}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/to_petscii.cmake" ${CRUNCHED_ASSETS}
     COMMENT "Creating ${DISK_IMAGE} with runnable BASIC license PRGs"
     VERBATIM
 )
@@ -226,10 +272,11 @@ add_subdirectory(raylib)
 add_executable(c64_project 
     ${ALWAYS_COMPILED_SOURCES}
     "framework/wrapper_raylib.c"
+    "exomizer/rawdecrs/exodecr.c"   # Specifically FORWARD decrunching.
 )
 
 target_compile_definitions(c64_project PRIVATE PLATFORM_RAYLIB)
-target_include_directories(c64_project PRIVATE "game" "framework")
+target_include_directories(c64_project PRIVATE "game" "framework" "exomizer/rawdecrs")
 target_link_libraries(c64_project PRIVATE raylib)
 
 # Just in case
@@ -242,10 +289,14 @@ set_target_properties(c64_project PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/out_raylib"
 )
 
-# Copy the shaders folder next to the built executable after every build
+# Copy shaders and raw .bin assets next to the built raylib executable
 add_custom_command(TARGET c64_project POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders"
         "$<TARGET_FILE_DIR:c64_project>/shaders"
-    COMMENT "Copying assets/shaders directory to executable output directory"
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+        "$<TARGET_FILE_DIR:c64_project>/assets"
+    ${RAYLIB_COPY_ASSET_CMDS}
+    COMMENT "Copying shaders and raw .bin assets to executable output directory"
+    VERBATIM
 )

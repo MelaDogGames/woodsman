@@ -6,10 +6,6 @@
 
 #include "framework.h"
 
-uint8_t nextColor = 0;
-uint8_t nextSprite = 0xf0U;
-uint8_t frames = 0;
-
 // Struct of Arrays style, for optimization on 6502.  More important than cache hits are on x86/ARM.
 typedef struct
 {
@@ -24,39 +20,20 @@ typedef struct
 Sprites sprites = {
     .x = { 0, 32, 64, 96, 120, 152, 184, 216 },
     .y = { 0, 32, 64, 96, 120, 152, 184, 216 },
-    .xd = { 1, 2, 3, 4, 1, 1, 1, 1 },
-    .yd = { 1, 1, 1, 1, 2, 3, 4, 5 },
+    .xd = { 0, 0, 0, 0, 0, 0, 0, 0 },
+    .yd = { 0, 0, 0, 0, 0, 0, 0, 0 },
     .p = { 0xf0U, 0xf1U, 0xf2U, 0xf3U, 0xf4U, 0xf5U, 0xf6U, 0xf7U  },
-    .c = { 0, 0, 0, 0, 0, 0, 0, 0 }
+    .c = { C64_BLUE, C64_BLUE, C64_BLUE, C64_BLUE, C64_BLUE, C64_BLUE, C64_BLUE, C64_BLUE }
 };
 
 void RandomizeSpriteSpeeds()
 {
     for (uint8_t i = 0; i < 8; i++)
     {
-        sprites.xd[i] = GetRandom8Bit() & 7;
-        sprites.yd[i] = GetRandom8Bit() & 7;
-    }
-}
-
-void StepColours(void)
-{
-    nextColor += 1;
-    nextSprite += 1;
-
-    SetBorderColor(nextColor);
-    SetMulticolors(nextColor + 1, nextColor + 2, nextColor + 3, nextColor + 4, nextColor + 5);
-
-    for (uint8_t i = 0; i < 8; i++)
-    {
-        sprites.c[i] = nextColor + 6 + i;
-        sprites.p[i] = nextSprite;
-
-        // Specifically demo the sprite pointers at $f0 to $f7, each one cycles through the frames.
-        nextSprite++;
-        if (nextSprite >= 0xf8)
+        while ((sprites.xd[i] == 0) || (sprites.yd[i] == 0))
         {
-            nextSprite = 0xf0;
+            sprites.xd[i] = GetRandom8Bit() & 7;
+            sprites.yd[i] = GetRandom8Bit() & 7;
         }
     }
 }
@@ -87,7 +64,22 @@ int main(void)
 {
     Start();
 
+    // Load the menu char rom 10.chr.
+    LoadAsset(0x10U, MENU_CHAR);
+
+    for (uint8_t y = 0; y < 25; y++)
+    {
+        for (uint8_t x = 0; x < 40; x++)
+        {
+            PushCharToSwap(x, y);
+            SetChar(GetRandom8Bit(), x, y, C64_MCWHITE);
+        }
+    }
+
     EnableSprites(0xffU);
+
+    SetBorderColor(C64_LIGHTBLUE);
+    SetMulticolors(C64_BLACK, C64_GRAY2, C64_GRAY3, C64_RED, C64_GREEN);
 
     RandomizeSpriteSpeeds();
 
@@ -97,15 +89,17 @@ int main(void)
 
         // Always the last step so we wait for end of inner frame.
         Render();
-
-
+        
         if (GetC64KeyDown(C64_KEY_SPACE))
-        frames++;
-        if (frames >= 5)
         {
-            frames = 0;
-
-            StepColours();
+            // Make it disappear by pulling $00 and $FF all back.
+            for (uint8_t y = 0; y < 25; y++)
+            {
+                for (uint8_t x = 0; x < 40; x++)
+                {
+                    RestoreChar(x, y);
+                }
+            }
         }
 
         if (GetStickDown(C64_JOY_FIRE))
