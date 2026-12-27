@@ -129,7 +129,7 @@ int main(void)
         
         if (GetC64KeyDown(C64_KEY_SPACE))
         {
-            // Make it disappear by pulling $00 and $FF all back.
+            // Make it disappear by pulling $00 all back.
             for (uint8_t y = 0; y < 25; y++)
             {
                 for (uint8_t x = 0; x < 40; x++)

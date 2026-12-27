@@ -38,8 +38,10 @@ The "CPU side of things" is compiled directly to x86 like any other program.
 Except for the C64 target to LLVM-MOS, of course.
 
 ## IMPORTANT CAVEATS
-NOTE, SAVE FILES ARE NAMED F8 TO FF, DO NOT USE FOR YOUR ASSET NAMES.
-YOU MUST NAME YOUR ASSET FILES IN HEX.
+Save files are named F8 to FF, do not use those for your asset names.
+All asset files that will be put onto the disk must be named in hex.
+When exporting your sprite sheet make sure to only export indexes 96-255, 
+otherwise it will overlap memory outside of $5800-$7FFF
 
 ## Cross Platform Wrapper Features
 - [x] Input
@@ -74,9 +76,9 @@ YOU MUST NAME YOUR ASSET FILES IN HEX.
 - $0800 - $3FFF game code (14K LIMIT, INCLUDES HEAP) 
 - $4000 - $47FF screen front and back buffer (playfield and “background swap space”) 
 - $4800 - $4FFF menu char mem 
-- $5000 - $57FF playfield char mem (swappable 2K) 
-- $5800 - $7FFF sprite mem (swappable 10K) 
-- $8000 - $AFFF SID music/sfx space (12K) 
+- $5000 - $57FF playfield char mem (asset loaded 2K) 
+- $5800 - $7FFF sprite mem (asset loaded 10K) 
+- $8000 - $AFFF SID music/sfx space (asset loaded 12K) 
 - $B000 - $BFFF C stack (WARNING: LLVM-MOS DOES NOT KEEP LIMIT) 
-- $C000 - $CFFF Covert Bitops Loader and Color BACK area.
+- $C000 - $CFFF Covert Bitops Loader and Color BACK area (char swap colours).
 - $D000 - $FFFF system mem (KERNAL remains assumed, even though disabled, just in case Covert Bitops Loader falls back.)
