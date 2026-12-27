@@ -36,6 +36,7 @@ You should place your game into the `game` folder.
 This framework is NOT a true C64 emulator.  We do not ship any roms, just emulating the VIC itself.
 The "CPU side of things" is compiled directly to x86 like any other program.
 Except for the C64 target to LLVM-MOS, of course.
+Obvious in the assets folder, I highly recommend using C64Studio to generate your char and sprite sets.  
 
 ## IMPORTANT CAVEATS
 Save files are named F8 to FF, do not use those for your asset names.
@@ -57,14 +58,14 @@ otherwise it will overlap memory outside of $5800-$7FFF
 - [x] Fastsaving Saves
 - [x] Screen splitting
 - [x] Toggle VIC
-- [ ] SID Music
+- [ ] SID PRG Music
 
 - ## Shared Library Features
 - [ ] AABB Collision
 - [ ] Char Image Put
 - [ ] Text Parsing
 - [ ] Save-file by Array/Struct
-- [ ] Coroutines
+- [ ] Task Pool
 - [ ] Clear Screen
 - [ ] Blank Transition
 
