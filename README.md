@@ -56,20 +56,24 @@ otherwise it will overlap memory outside of $5800-$7FFF
 - [x] Fastloading Saves
 - [x] Fastsaving Saves
 - [x] Screen splitting
+- [x] Toggle VIC
 - [ ] SID Music
-- [ ] SID SFX Packing
-- [ ] REU
-- [ ] Sprite Multiplexing
-- [ ] Hi-Res
-- [ ] Code Chainloading
 
-## Shared Library Features
+- ## Shared Library Features
 - [ ] AABB Collision
 - [ ] Char Image Put
 - [ ] Text Parsing
-- [ ] Save-file by Struct
+- [ ] Save-file by Array/Struct
 - [ ] Coroutines
 - [ ] Clear Screen
+- [ ] Blank Transition
+
+## (Not planned)
+- [ ] REU
+- [ ] SID Voice #3 SFX Packing
+- [ ] Sprite Multiplexing
+- [ ] Hi-Res
+- [ ] Code Chainloading
 
 # C64 Memory Map
 - $0000 - $01FF system mem. 

@@ -110,6 +110,8 @@ void LoadSprites()
 
 int main(void)
 {
+    SetVICCharsEnabled(false);
+
     // Load the menu char rom 10.chr.
     Start(0x10U);
     // Load the split char rom 11.chr.
@@ -132,6 +134,7 @@ int main(void)
     // Get ready to save sprite positions.
     SaveSprites();
 
+    SetVICCharsEnabled(true);
     SetSpritesEnabled(0xffU);
 
     while (!ShouldC64Exit())
@@ -168,6 +171,9 @@ int main(void)
             RequestC64Exit();
         }
     }
+
+    SetVICCharsEnabled(false);
+    SetSpritesEnabled(0x00U);
 
     Cleanup();
     return 0;

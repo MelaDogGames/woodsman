@@ -60,37 +60,39 @@ typedef enum {
 
 // NOTE: Because Raylib has no interrupt callbacks during file loading (no async), we don't support IRQ loading screens.
 
-// Play 2-voice SID music.  DOES NOT SUPPORT HEADERS, PLEASE EXPORT AS PRG.
+// Play SID music.  DOES NOT SUPPORT HEADERS, PLEASE EXPORT AS PRG.
 void PlaySong(const uint16_t addr);
-// Play SID sound effects on voice 3.
-void PlaySFX(const uint16_t addr);
 // Stop music and SFX during loading.
-void StopSIDSound(void);
+void StopSID(void);
+
+// Turn on and off visible viewport
+void SetVICCharsEnabled(bool on);
 
 /*
 * Load a crunched file straight into C64 memory.  ONLY ASSETS.
 * The Raylib side of the wrapper will ASSUME ADDRESS BETWEEN $4000 AND $AFFF (VIC AND SID MEMORY)
-* WARNING: SPRITES WILL BE DISABLED UNTIL DONE!
+* WARNING: SPRITES AND SCREEN SPLIT WILL BE DISABLED UNTIL DONE!
+* This is stitched into one instead of separating music and graphics
+* because without it, it's impossible to pack bin assets that have both.
 */
 void LoadAsset(uint8_t hexcodeFilename, const uint16_t addr);
 
-
 /*
 * Load a SAVE FILE straight into C64 memory. 
-* WARNING: SPRITES WILL BE DISABLED UNTIL DONE!
+* WARNING: SPRITES AND SPLIT WILL BE DISABLED UNTIL DONE!
 * YOU HAVE FILENAMES $f8 TO $ff AVAILABLE.
 */  
 void LoadSlot(const uint8_t slot);
 /*
 * Save a SAVE FILE straight from C64 memory.  
 * WARNING: on C64, Covert Bitops Loader requires the file already exist at the same size! 
-* WARNING: SPRITES WILL BE DISABLED UNTIL DONE!
+* WARNING: SPRITES AND SCREEN SPLIT WILL BE DISABLED UNTIL DONE!
 * YOU HAVE FILENAMES $f8 TO $ff AVAILABLE
 */
 void SaveSlot(const uint8_t slot);
-// Change a byte in the save area.  Starts at 0, up to 767.
+// Change a byte in the save area.  Starts at 0, up to 511.
 void WriteSaveMemory(const uint8_t data, const uint16_t index);
-// Get a byte in the save area.  Starts at 0, up to 767
+// Get a byte in the save area.  Starts at 0, up to 511
 uint8_t ReadSaveMemory(const uint16_t index);
 
 /*
@@ -155,7 +157,7 @@ bool GetC64KeyDown(const C64KeyCode keyCode);
 // Get current held joystick direction.
 bool GetStickDown(const C64StickCode stickCode);
 
-// Uses the SID or Raylib's random range to return an 8-bit value.
+// Uses Fast 16-bit Galois LFSR or Raylib's GetRandomInRange to return an 8-bit value.
 uint8_t GetRandom8Bit(void);
 
 // REQUIRED IN while() LOOP OF GAME.  Raylib does extra stuff beyond just its own exit checks.

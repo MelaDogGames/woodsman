@@ -72,6 +72,7 @@ static Vector4 paletteVec4[16];
 
 static uint8_t currentBorderColor = C64_LIGHTBLUE;
 static uint8_t currentSplitLine = 251;
+static bool screenVisible = true;
 
 // These are passed to shaders which does SHADER_UNIFORM_INT
 static int currentBGColor0 = C64_BLUE;
@@ -102,6 +103,145 @@ static inline Color VICColorToRaylibColor(uint8_t color)
     // Only the right nibble has the color, everything else is garbage in this hi-res example.
     uint8_t colorIndex = color & 0b00001111;
     return palette[colorIndex];
+}
+
+static inline void UpdateVICAtlas(void)
+{
+    // Update VIC texture on the GPU.
+    // 16KB = 2048 8-byte tiles arranged in a 16-column x 128-row grid (128x1024 px)
+    for (uint16_t tile = 0; tile < 2048; tile++) {
+        uint16_t tileX = (tile & 0x0FU) << 3U;
+        uint16_t tileY = (tile >> 4U) << 3U;
+        const uint8_t *glyph = &vicRam[tile << 3U];
+
+        for (uint8_t row = 0; row < 8; row++) {
+            uint8_t byte = glyph[row];
+            uint8_t *dst = &vicAtlasPixels[(tileY + row) * 128U + tileX];
+
+            // Unpack 4 double-wide bit-pairs (0..3) into 8 pixels
+            // Note: For mixed hi-res/MCM on the same screen, see caveat below
+            uint8_t p0 = (byte >> 6U) & 0x03U;
+            uint8_t p1 = (byte >> 4U) & 0x03U;
+            uint8_t p2 = (byte >> 2U) & 0x03U;
+            uint8_t p3 =  byte        & 0x03U;
+
+            dst[0] = p0; dst[1] = p0;
+            dst[2] = p1; dst[3] = p1;
+            dst[4] = p2; dst[5] = p2;
+            dst[6] = p3; dst[7] = p3;
+        }
+    }
+
+    UpdateTexture(vicBankAsTexture, vicAtlasPixels);
+}
+
+static inline void DrawChars(void)
+{
+    const float charSize = 8.0f;
+    const float screenOriginX = 32.0f;
+    const float screenOriginY = 36.0f;
+
+    // Convert the 16KB-relative charset byte offset into a Y pixel coordinate
+    // (128px width = 16 bytes per pixel row -> divide byte offset by 16)
+    float menuAtlasY = (float)(menuCharStart >> 4U);
+    float playfieldAtlasY = (float)(playfieldCharStart >> 4U);
+
+    // Setup once before the loop
+    BeginShaderMode(multicolorShader);
+
+    SetShaderValue(multicolorShader, locBg0, &currentBGColor0, SHADER_UNIFORM_INT);
+    SetShaderValue(multicolorShader, locBg1, &currentBGColor1, SHADER_UNIFORM_INT);
+    SetShaderValue(multicolorShader, locBg2, &currentBGColor2, SHADER_UNIFORM_INT);
+
+    uint8_t col = 0, row = 0;
+    for (uint16_t i = 0; i < 1000; i++) {
+        uint8_t screenCode = vicRam[frontScreenStart + i];
+        uint8_t colorCode  = vicColorRam[i] & 0x0fU;
+
+        float srcX = (float)((screenCode & 0x0fU) << 3U);
+        float srcYOffset = (float)((screenCode >> 4U) << 3U);
+
+        float dstX = screenOriginX + (float)col * charSize;
+        float dstY = screenOriginY + (float)row * charSize;
+
+        // Encode raw 4-bit color RAM value into tint.r so Raylib keeps batching
+        Color encodedTint = { colorCode, 255, 255, 255 };
+
+        int rowTopY    = row * 8;
+        int rowBottomY = rowTopY + 8;
+
+        if (currentSplitLine >= rowBottomY) {
+            // Entire character is above the split line -> playfield charset
+            Rectangle src = { srcX, playfieldAtlasY + srcYOffset, 8.0f, 8.0f };
+            Rectangle dst = { dstX, dstY, 8.0f, 8.0f };
+            DrawTexturePro(vicBankAsTexture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+        } else if (currentSplitLine <= rowTopY) {
+            // Entire character is at or below the split line -> menu charset
+            Rectangle src = { srcX, menuAtlasY + srcYOffset, 8.0f, 8.0f };
+            Rectangle dst = { dstX, dstY, 8.0f, 8.0f };
+            DrawTexturePro(vicBankAsTexture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+        } else {
+            // Split occurs mid-character (1:1 pixel mapping)
+            float topPx    = (float)(currentSplitLine - rowTopY);
+            float bottomPx = 8.0f - topPx;
+
+            Rectangle srcTop = { srcX, playfieldAtlasY + srcYOffset, 8.0f, topPx };
+            Rectangle dstTop = { dstX, dstY, 8.0f, topPx };
+            DrawTexturePro(vicBankAsTexture, srcTop, dstTop, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+
+            Rectangle srcBot = { srcX, menuAtlasY + srcYOffset + topPx, 8.0f, bottomPx };
+            Rectangle dstBot = { dstX, dstY + topPx, 8.0f, bottomPx };
+            DrawTexturePro(vicBankAsTexture, srcBot, dstBot, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+        }
+
+        if (++col == 40) {
+            col = 0;
+            row++;
+        }
+    }
+
+    EndShaderMode();
+}
+
+static inline void DrawSprites(void)
+{
+    BeginShaderMode(multicolorSpriteShader);
+    SetShaderValue(multicolorSpriteShader, locSpMc0, &currentSpMc0, SHADER_UNIFORM_INT);
+    SetShaderValue(multicolorSpriteShader, locSpMc1, &currentSpMc1, SHADER_UNIFORM_INT);
+
+    // Loop 7 -> 0 so Sprite 0 has highest visual priority
+    for (int s = 7; s >= 0; s--) {
+        const SpriteRenderRegister* sp = &spriteRenderRegisters[s];
+        if (!sp->enabled) continue;
+
+        // Sprite data pointer at end of current screen RAM in vicRam ($03F8..$03FF)
+        uint8_t ptr = vicRam[frontScreenStart + SCREEN_SPRITE_START + s];
+
+        Rectangle src = {
+            .x = (float)((ptr & 0x01U) << 6U),
+            .y = (float)((ptr >> 1U) << 3U),
+            .width = 64.0f,
+            .height = 8.0f
+        };
+
+        Rectangle dst = {
+            .x = 8.0f + (float)sp->x,
+            .y = -14.0f + (float)sp->y,
+            .width  = sp->expandX ? 48.0f : 24.0f,
+            .height = sp->expandY ? 42.0f : 21.0f
+        };
+
+        Color encodedTint = {
+            .r = sp->color & 0x0F,
+            .g = (uint8_t)(ptr & 0x01U),
+            .b = 1U,
+            .a = 255
+        };
+
+        DrawTexturePro(vicBankAsTexture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+    }
+
+    EndShaderMode();
 }
 
 
@@ -173,146 +313,24 @@ void Cleanup(void)
 
 void Render(void)
 {
-    const float scale = 2.0f;
-
-    // Update VIC texture on the GPU.
-    // 16KB = 2048 8-byte tiles arranged in a 16-column x 128-row grid (128x1024 px)
-    for (uint16_t tile = 0; tile < 2048; tile++) {
-        uint16_t tileX = (tile & 0x0FU) << 3U;
-        uint16_t tileY = (tile >> 4U) << 3U;
-        const uint8_t *glyph = &vicRam[tile << 3U];
-
-        for (uint8_t row = 0; row < 8; row++) {
-            uint8_t byte = glyph[row];
-            uint8_t *dst = &vicAtlasPixels[(tileY + row) * 128U + tileX];
-
-            // Unpack 4 double-wide bit-pairs (0..3) into 8 pixels
-            // Note: For mixed hi-res/MCM on the same screen, see caveat below
-            uint8_t p0 = (byte >> 6U) & 0x03U;
-            uint8_t p1 = (byte >> 4U) & 0x03U;
-            uint8_t p2 = (byte >> 2U) & 0x03U;
-            uint8_t p3 =  byte        & 0x03U;
-
-            dst[0] = p0; dst[1] = p0;
-            dst[2] = p1; dst[3] = p1;
-            dst[4] = p2; dst[5] = p2;
-            dst[6] = p3; dst[7] = p3;
-        }
-    }
-
-    UpdateTexture(vicBankAsTexture, vicAtlasPixels);
+    UpdateVICAtlas();
 
     BeginTextureMode(renderTexture);
-        // Example: 384x272 window (320x200 active area + 32px left/right & 36px top/bottom borders)
-        
-        const float charSize = 8.0f;
-        const float screenOriginX = 32.0f;
-        const float screenOriginY = 36.0f;
+        // 384x272 window (320x200 active area + 32px left/right & 36px top/bottom borders)
 
         // Fill border
-        ClearBackground(BLACK);
-
-        // Convert the 16KB-relative charset byte offset into a Y pixel coordinate
-        // (128px width = 16 bytes per pixel row -> divide byte offset by 16)
-        float menuAtlasY = (float)(menuCharStart >> 4U);
-        float playfieldAtlasY = (float)(playfieldCharStart >> 4U);
-
-        // Setup once before the loop
-        BeginShaderMode(multicolorShader);
-
-        SetShaderValue(multicolorShader, locBg0, &currentBGColor0, SHADER_UNIFORM_INT);
-        SetShaderValue(multicolorShader, locBg1, &currentBGColor1, SHADER_UNIFORM_INT);
-        SetShaderValue(multicolorShader, locBg2, &currentBGColor2, SHADER_UNIFORM_INT);
-
-        uint8_t col = 0, row = 0;
-        for (uint16_t i = 0; i < 1000; i++) {
-            uint8_t screenCode = vicRam[frontScreenStart + i];
-            uint8_t colorCode  = vicColorRam[i] & 0x0fU;
-
-            float srcX = (float)((screenCode & 0x0fU) << 3U);
-            float srcYOffset = (float)((screenCode >> 4U) << 3U);
-
-            float dstX = screenOriginX + (float)col * charSize;
-            float dstY = screenOriginY + (float)row * charSize;
-
-            // Encode raw 4-bit color RAM value into tint.r so Raylib keeps batching
-            Color encodedTint = { colorCode, 255, 255, 255 };
-
-            int rowTopY    = row * 8;
-            int rowBottomY = rowTopY + 8;
-
-            if (currentSplitLine >= rowBottomY) {
-                // Entire character is above the split line -> playfield charset
-                Rectangle src = { srcX, playfieldAtlasY + srcYOffset, 8.0f, 8.0f };
-                Rectangle dst = { dstX, dstY, 8.0f, 8.0f };
-                DrawTexturePro(vicBankAsTexture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
-            } else if (currentSplitLine <= rowTopY) {
-                // Entire character is at or below the split line -> menu charset
-                Rectangle src = { srcX, menuAtlasY + srcYOffset, 8.0f, 8.0f };
-                Rectangle dst = { dstX, dstY, 8.0f, 8.0f };
-                DrawTexturePro(vicBankAsTexture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
-            } else {
-                // Split occurs mid-character (1:1 pixel mapping)
-                float topPx    = (float)(currentSplitLine - rowTopY);
-                float bottomPx = 8.0f - topPx;
-
-                Rectangle srcTop = { srcX, playfieldAtlasY + srcYOffset, 8.0f, topPx };
-                Rectangle dstTop = { dstX, dstY, 8.0f, topPx };
-                DrawTexturePro(vicBankAsTexture, srcTop, dstTop, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
-
-                Rectangle srcBot = { srcX, menuAtlasY + srcYOffset + topPx, 8.0f, bottomPx };
-                Rectangle dstBot = { dstX, dstY + topPx, 8.0f, bottomPx };
-                DrawTexturePro(vicBankAsTexture, srcBot, dstBot, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
-            }
-
-            if (++col == 40) {
-                col = 0;
-                row++;
-            }
-        }
-
-        EndShaderMode();
-
-        BeginShaderMode(multicolorSpriteShader);
-        SetShaderValue(multicolorSpriteShader, locSpMc0, &currentSpMc0, SHADER_UNIFORM_INT);
-        SetShaderValue(multicolorSpriteShader, locSpMc1, &currentSpMc1, SHADER_UNIFORM_INT);
-
-        // Loop 7 -> 0 so Sprite 0 has highest visual priority
-        for (int s = 7; s >= 0; s--) {
-            const SpriteRenderRegister* sp = &spriteRenderRegisters[s];
-            if (!sp->enabled) continue;
-
-            // Sprite data pointer at end of current screen RAM in vicRam ($03F8..$03FF)
-            uint8_t ptr = vicRam[frontScreenStart + SCREEN_SPRITE_START + s];
-
-            Rectangle src = {
-                .x = (float)((ptr & 0x01U) << 6U),
-                .y = (float)((ptr >> 1U) << 3U),
-                .width = 64.0f,
-                .height = 8.0f
-            };
-
-            Rectangle dst = {
-                .x = 8.0f + (float)sp->x,
-                .y = -14.0f + (float)sp->y,
-                .width  = sp->expandX ? 48.0f : 24.0f,
-                .height = sp->expandY ? 42.0f : 21.0f
-            };
-
-            Color encodedTint = {
-                .r = sp->color & 0x0F,
-                .g = (uint8_t)(ptr & 0x01U),
-                .b = 1U,
-                .a = 255
-            };
-
-            DrawTexturePro(vicBankAsTexture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
-        }
-
-        EndShaderMode();
-
-        // Draw border on top of sprites.
         Color borderColor = VICColorToRaylibColor(currentBorderColor);
+        ClearBackground(borderColor);
+        
+        if (screenVisible)
+        {
+            DrawChars();
+        }
+
+        // Handles if each one is active or not separately.
+        DrawSprites();
+
+        // Draw outer border on top of sprites.
         DrawRectangle(0.0f, 0.0f, 384.0f, 36.0f, borderColor);
         DrawRectangle(0.0f, 0.0f, 32.0f, 272.0f, borderColor);
         DrawRectangle(32.0f + 320.0f, 0.0f, 384.0f, 272.0f, borderColor);
@@ -617,4 +635,9 @@ uint8_t GetC64Color(const uint8_t x, const uint8_t y)
 {
     const uint16_t characterAddress = x + (y * 40);
     return vicColorRam[characterAddress];
+}
+
+void SetVICCharsEnabled(bool on)
+{
+    screenVisible = on;
 }

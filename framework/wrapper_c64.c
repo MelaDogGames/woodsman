@@ -24,8 +24,10 @@
 #define CHAR_MENU (0x4800U)
 #define CHAR_LEVEL (0x5000U)
 #define SAVE_START (0x0400U)
-#define VIC_CURRENTCHAR_MENU (0x02U);
-#define VIC_CURRENTCHAR_PLAYFIELD (0x04U);
+#define VIC_CURRENTCHAR_MENU (0x02U)
+#define VIC_CURRENTCHAR_PLAYFIELD (0x04U)
+
+#define VIC_DEN (0x10U)
 
 // Two byte write when doing =
 #define HW_IRQ_VEC (*(volatile uint16_t *)0xFFFE)
@@ -203,6 +205,18 @@ void Cleanup(void)
 
     // Now go KERNAL RESET.
     __asm__ volatile ("jmp $fce2");
+}
+
+void SetVICCharsEnabled(bool on)
+{
+    if (on)
+    {
+        VIC.ctrl1 |= VIC_DEN;
+    }
+    else
+    {
+        VIC.ctrl1 &= (uint8_t)~VIC_DEN;
+    }
 }
 
 void Render(void)
