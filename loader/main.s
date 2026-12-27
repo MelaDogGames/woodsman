@@ -76,7 +76,7 @@ ErrorOrExit:
 
 ; For printing the loading string immediately. (13 is a carriage return)
 LoadingString0: dc.b "------------------------------------", 13, 0
-LoadingString1: dc.b "WOODSMAN", 13, 0
+LoadingString1: dc.b "WOODSMAN FRAMEWORK", 13, 0
 LoadingString2: dc.b "COPYRIGHT (C) 2026, COLIN JAMES WOOD", 13, 0
 LoadingString3: dc.b "CODE ONLY IS MIT LICENSE", 13, 0
 LoadingString4: dc.b "AVAILABLE BY RUNNING LICENSE", 13, 0

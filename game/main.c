@@ -71,8 +71,11 @@ int main(void)
     {
         for (uint8_t x = 0; x < 40; x++)
         {
+            // Enforce clearing the screen for VICE's random noise emulation, and real hardware RAM warmups.
+            SetChar(0, x, y);
+            SetColor(C64_MCWHITE, x, y);
             PushCharToSwap(x, y);
-            SetChar(GetRandom8Bit(), x, y, C64_MCWHITE);
+            SetChar(GetRandom8Bit(), x, y);
         }
     }
 

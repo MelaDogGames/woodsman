@@ -5,19 +5,19 @@
     processor 6502
     org $c000
 
-Start:
+LoaderStart:
     ; Print "loading"
-    lda #<LoadingString
-    ldy #>LoadingString
-    jsr BASICprint
+    lda #<LoaderLoadingString
+    ldy #>LoaderLoadingString
+    jsr LoaderBASICprint
 
     clc             ; Fastloading is allowed.
     jsr InitLoader  ; KERNAL switches off here.
     
     ; Load Game.c, which its name has been transformed to 02
-    lda #FileName
-    ldx #<FileStart
-    ldy #>FileStart
+    lda #LoaderFileName
+    ldx #<LoaderFileStart
+    ldy #>LoaderFileStart
     clc
     cld
     jsr LoadExomizer3Raw
@@ -25,8 +25,8 @@ Start:
     ; Execute game.c with KERNAL enabled.  This stops lowercase from sending Shift to PUTCHR ($ffd2) to an unbanked ROM.
     cli
     ; Disable these later in C when ready!
-    lda #KERNALandBASIC
-    sta ProcessorPort
+    lda #LoaderKERNALandBASIC
+    sta LoaderProcessorPort
 
 ;-----------------------------------------------
 ; Workaround for issues with LLVM-MOS moving around its start address, we can use its generated BASIC header instead of messing with CMakeLists.txt
@@ -38,13 +38,13 @@ Start:
     sta $FC         ; Target address high byte
     ldx #$00        ; Index into ASCII digits ($0806,X)
 
-ParseLoop:
+LoaderParseLoop:
     lda $0806,x     ; Read ASCII character
-    beq DoneParse  ; Stop if null terminator reached (handles 4 or 5 digits)
+    beq LoaderDoneParse  ; Stop if null terminator reached (handles 4 or 5 digits)
     cmp #$30        ; Check if >= '0'
-    bcc DoneParse
+    bcc LoaderDoneParse
     cmp #$3A        ; Check if <= '9'
-    bcs DoneParse
+    bcs LoaderDoneParse
 
     and #$0F        ; Convert ASCII '0'-'9' to integer 0-9
     pha             ; Save digit on stack
@@ -75,28 +75,28 @@ ParseLoop:
     clc
     adc $FB
     sta $FB
-    bcc NextDigit
+    bcc LoaderNextDigit
     inc $FC
 
-NextDigit:
+LoaderNextDigit:
     inx
-    bne ParseLoop
+    bne LoaderParseLoop
 
-DoneParse:
+LoaderDoneParse:
     jmp ($FB)       ; Jump directly to the llvm-mos _start entry point!
 
 
 ; For printing the loading string immediately.
-LoadingString: dc.b "------------> LOADING GAME...", 13, 0
-FileName        = $02           ; The file name is literally 02
-FileStart       = $07ff         ; load at BASIC beginning
+LoaderLoadingString: dc.b "------------> LOADING GAME...", 13, 0
+LoaderFileName        = $02           ; The file name is literally 02
+LoaderFileStart       = $07ff         ; load at BASIC beginning
 
-BASICrun        = $a871
-BASICprint      = $ab1e
-KERNALreset     = $fce2
+LoaderBASICrun        = $a871
+LoaderBASICprint      = $ab1e
+LoaderKERNALreset     = $fce2
 
-KERNALandBASIC  = $37           ; For $01
-ProcessorPort   = $01
+LoaderKERNALandBASIC  = $37           ; For $01
+LoaderProcessorPort   = $01
 
 ; And now we include the loader itself so it's resident here.
     include "../c64loader/config.s"
@@ -107,22 +107,3 @@ ProcessorPort   = $01
 
     align 256
 depackBuffer:   ds.b 256
-
-; A jump table straight to the loader's relative routines to make it dead easy to code into C via LLVM-MOS.
-; Params for SaveFile: 
-; zpSrcLo = $06
-; zpSrcHi = $07
-; zpBitsLo = $08
-; zpBitsHi = $09
-
-    org $cffa
-
-CJumpTable:
-    ; The comments to the right note the exact address to jump to in C.
-    ; DO NOT MODIFY THE ORDER IF YOU DON'T WANNA BREAK LoadCrunchedFile (etc) IN WRAPPER
-    jmp LoadExomizer3Raw    ;jsr $cffa
-    jmp LoadUnpackedRaw     ;jsr $cffc
-    jmp SaveFile            ;jsr $cffe
-CJumpTableEnd:
-
-    org $d000

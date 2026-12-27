@@ -1,4 +1,5 @@
 #include "framework.h"
+#include "loader.h"
 #include <c64.h>
 #include <6502.h>
 #include <peekpoke.h>
@@ -87,6 +88,7 @@ static uint16_t rng_state = 0xace1U; // Fallback non-zero seed.
 
 
 
+
 /*----------------------------------------------------------
 *   FUNCTION IMPLEMENTATION FOR FRAMEWORK
 *///--------------------------------------------------------
@@ -96,8 +98,6 @@ void Start(void)
     // Don't let the unbanked KERNAL cause issues.
     SEI();
     POKE(CPU_PORT, KERNAL_BASIC_OFF);
-
-    //TODO: load char rom into $4800.
 
     // Set bits 0 and 1 to output.
     CIA2.ddra |= 0x03U;
@@ -138,12 +138,12 @@ void Render(void)
     while (!(VIC.ctrl1 & 0x80U) && (VIC.rasterline < 250)) { }
 }
 
-void SetBorderColor(uint8_t borderColor)
+void SetBorderColor(const uint8_t borderColor)
 {
     VIC.bordercolor = borderColor;
 }
 
-void SetMulticolors(uint8_t backgroundColor, uint8_t charColor1, uint8_t charColor2, uint8_t spriteColor1, uint8_t spriteColor2)
+void SetMulticolors(const uint8_t backgroundColor, const uint8_t charColor1, const uint8_t charColor2, const uint8_t spriteColor1, const uint8_t spriteColor2)
 {
     VIC.bgcolor0 = backgroundColor;
     VIC.bgcolor1 = charColor1;
@@ -158,18 +158,13 @@ bool ShouldC64Exit(void)
     return shouldExit;
 }
 
-void EnableSprites(uint8_t enableMask)
+void EnableSprites(const uint8_t enableMask)
 {
     VIC.spr_ena = enableMask;
 }
 
-void UpdateSprite(uint8_t slot, uint8_t pointer, uint16_t x, uint8_t y, uint8_t color)
+void UpdateSprite(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color)
 {
-    if (slot > 8) 
-    {
-        return;
-    }
-    
     POKE(SCREEN_FRONT + SCREEN_SPRITE_START + (uint16_t)slot, pointer);
 
     VIC.spr_pos[slot].x = (unsigned char) (x & 0xffU);
@@ -199,7 +194,7 @@ void RequestC64Exit(void)
     shouldExit = true;
 }
 
-bool GetStickDown(C64StickCode stickCode)
+bool GetStickDown(const C64StickCode stickCode)
 {
     // Set back to input.
     CIA1.ddra = 0x00;
@@ -209,7 +204,7 @@ bool GetStickDown(C64StickCode stickCode)
     return !(CIA1.pra & stickCode);
 }
 
-bool GetC64KeyDown(C64KeyCode keyCode)
+bool GetC64KeyDown(const C64KeyCode keyCode)
 {
     uint8_t col_mask = BIT_MASK[keyCode >> 3];
     uint8_t row_mask = BIT_MASK[keyCode & 0x07];
@@ -231,23 +226,19 @@ bool GetC64KeyDown(C64KeyCode keyCode)
     return pressed;
 }
 
-void LoadAsset(uint8_t hexcodeFilename, uint16_t addr)
+// NOTE: This is the reason hexcodeFilename cannot be const.  asm volatile in llvm-mos cannot accept it as an lvalue into +a.
+void LoadAsset(uint8_t hexcodeFilename, const uint16_t addr)
 {
-    if ((addr < 0x4000U) || (addr > 0xafffU))
-    {
-        return;
-    }
-
     uint8_t destLo = (uint8_t)addr;
     uint8_t destHi = (uint8_t)(addr >> 8);
 
-    // Covert Bitops Loader jump table puts 0xcffa as LoadExomizer3Raw
+    // The symbols get put into loader.h on compile time.
     asm volatile (
         "clc\n\t"
         "cld\n\t"
-        "jsr 0xcffa"
+        "jsr %[fn]"
         : "+a"(hexcodeFilename), "+x"(destLo), "+y"(destHi)
-        :
+        : [fn] "i"(LoadExomizer3Raw)
         : "c", "v", "memory"
     );
 
@@ -255,21 +246,21 @@ void LoadAsset(uint8_t hexcodeFilename, uint16_t addr)
     POKE(CPU_PORT, KERNAL_BASIC_OFF);
 }
 
-void LoadSlot(uint8_t slot)
+void LoadSlot(const uint8_t slot)
 {
     uint8_t slotMasked = slot & 7;
     uint8_t finalSlot = 0xf8U + slotMasked;
 
     // Save files always go between $0200 and $07ff
-    // Covert Bitops Loader jump table puts 0xcffc as LoadUnpackedRaw
+    // The symbols get put into loader.h on compile time.
     asm volatile (
         "ldx #0x00\n\t"
         "ldy #0x04\n\t"
         "clc\n\t"
         "cld\n\t"
-        "jsr 0xcffc"
+        "jsr %[fn]"
         : "+a"(finalSlot)
-        :
+        : [fn] "i"(LoadUnpackedRaw)
         : "x", "y", "c", "v", "memory"
     );
 
@@ -277,14 +268,14 @@ void LoadSlot(uint8_t slot)
     POKE(CPU_PORT, KERNAL_BASIC_OFF);
 }
 
-void SaveSlot(uint8_t slot)
+void SaveSlot(const uint8_t slot)
 {
     uint8_t slotMasked = slot & 7;
     uint8_t finalSlot = 0xf8U + slotMasked;
 
     // We save 768 byte wide save files.  Reliably.
     // Save files always go between $0200 and $07ff
-    // Covert Bitops Loader jump table puts 0xcffe as SaveFile
+    // The symbols get put into loader.h on compile time.
     asm volatile (
         "ldx #0x00\n\t"
         "ldy #0x03\n\t"
@@ -296,9 +287,9 @@ void SaveSlot(uint8_t slot)
         "stx 0x09\n\t"
         "clc\n\t"
         "cld\n\t"
-        "jsr 0xcffe"
+        "jsr %[fn]"
         : "+a"(finalSlot)
-        :
+        : [fn] "i"(SaveFile)
         : "x", "y", "c", "v", "memory"
     );
 
@@ -306,10 +297,15 @@ void SaveSlot(uint8_t slot)
     POKE(CPU_PORT, KERNAL_BASIC_OFF);
 }
 
-void SetChar(const uint8_t newChar, const uint8_t x, const uint8_t y, const uint8_t color)
+void SetChar(const uint8_t newChar, const uint8_t x, const uint8_t y)
 {
     const uint8_t lo = rowLo[y];
     MAKE_PTR(lo, scrFrontRowHi[y])[x] = newChar;
+}
+
+void SetColor(const uint8_t color, const uint8_t x, const uint8_t y)
+{
+    const uint8_t lo = rowLo[y];
     MAKE_PTR(lo, colFrontRowHi[y])[x] = color;
 }
 
@@ -325,4 +321,16 @@ void RestoreChar(const uint8_t x, const uint8_t y)
     const uint8_t lo = rowLo[y];
     MAKE_PTR(lo, scrFrontRowHi[y])[x] = MAKE_PTR(lo, scrBackRowHi[y])[x];
     MAKE_PTR(lo, colFrontRowHi[y])[x] = MAKE_PTR(lo, colBackRowHi[y])[x];
+}
+
+uint8_t GetChar(const uint8_t x, const uint8_t y)
+{
+    const uint8_t lo = rowLo[y];
+    return MAKE_PTR(lo, scrFrontRowHi[y])[x];
+}
+
+uint8_t GetC64Color(const uint8_t x, const uint8_t y)
+{
+    const uint8_t lo = rowLo[y];
+    return MAKE_PTR(lo, colFrontRowHi[y])[x];
 }

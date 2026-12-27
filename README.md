@@ -1,5 +1,5 @@
 # Description
-A framework and game source code for the C64 game Woodsman, which cross compiles to PC, using LLVM-MOS and Raylib repositories.
+A framework and game source code mostly designed for the C64 game Woodsman, which cross compiles to PC, using LLVM-MOS and Raylib targets.
 I decided to make this public because this was the most frustrating assembly project I've ever had to deal with.  So many undocumented features...
 So here you go.  The collision, graphics, and sprite code on Raylib will help a lot too.
 
@@ -49,7 +49,9 @@ YOU MUST NAME YOUR ASSET FILES IN HEX.
 - [x] Random
 - [x] Stable Raster
 - [x] Crunched Loading
-- [x] Char Put
+- [x] Char I/O 
+- [x] Char Temp Swap
+- [ ] Save I/O
 - [ ] Fastloading Saves
 - [ ] Fastsaving Saves
 - [ ] Playing SID
@@ -61,9 +63,9 @@ YOU MUST NAME YOUR ASSET FILES IN HEX.
 ## Shared Library Features
 - [ ] AABB Collision
 - [ ] Trace Collision
-- [ ] Char Object
-- [ ] Char Temp Swap
+- [ ] Char Image Put
 - [ ] Text Put
+- [ ] Save-file by Struct
 
 # C64 Memory Map
 - $0000 - $01FF system mem. 

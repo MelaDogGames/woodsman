@@ -10,7 +10,7 @@
 #include <stdbool.h>
 
 #define MENU_CHAR             0x4800U
-#define SCREEN_SPRITE_START   0x07f8U
+#define SCREEN_SPRITE_START   0x03f8U
 
 #define C64_BLACK             0x00
 #define C64_WHITE             0x01
@@ -56,10 +56,10 @@ typedef enum {
 
 // NOTE: Because Raylib has no interrupt callbacks during file loading (no async), we don't support IRQ loading screens.
 
-// Play 2-voice SID music.
-void PlaySong(uint16_t addr);
+// Play 2-voice SID music.  DOES NOT SUPPORT HEADERS, PLEASE EXPORT AS PRG.
+void PlaySong(const uint16_t addr);
 // Play SID sound effects on voice 3.
-void PlaySFX(uint16_t addr);
+void PlaySFX(const uint16_t addr);
 // Stop music and SFX during loading.
 void StopSIDSound(void);
 
@@ -67,18 +67,18 @@ void StopSIDSound(void);
 * Load a crunched file straight into C64 memory.  ONLY ASSETS.
 * The Raylib side of the wrapper will ASSUME ADDRESS BETWEEN $4000 AND $AFFF (VIC AND SID MEMORY)
 */
-void LoadAsset(uint8_t hexcodeFilename, uint16_t addr);
+void LoadAsset(uint8_t hexcodeFilename, const uint16_t addr);
 // Load a SAVE FILE straight into C64 memory.  YOU HAVE FILENAMES $f8 TO $ff AVAILABLE
-void LoadSlot(uint8_t slot);
+void LoadSlot(const uint8_t slot);
 /*
 * Save a SAVE FILE straight from C64 memory.  
 * WARNING: on C64, Covert Bitops Loader requires the file already exist at the same size! 
 * YOU HAVE FILENAMES $f8 TO $ff AVAILABLE
 */
-void SaveSlot(uint8_t slot);
+void SaveSlot(const uint8_t slot);
 
 // Sets where on the screen it will change between char roms.  On C64 this is IRQ, on Raylib this forces the raster emulator to understand where to draw the next rectangle.
-void SetScreenSplit(uint16_t line);
+void SetScreenSplit(const uint16_t line);
 
 /* 
 * REQUIRED SOMEWHERE IN while(ShouldC64Exit()) { }.
@@ -91,26 +91,46 @@ void Render(void);
 * Needed as wrapped just in case we multiplex with Raylib for accurate artifacting.
 * All sprites are on by default.  If you want sprites off, either Poke, or point to an empty slot.
 * You can manually control when sprites incur changes with this.  Saving performance the less updates you do.
-* Slot starts at 0.
+* Slot starts at 0.  There is no point in splitting off updates between x and y, 
+* because it would waste time to check if there's a difference between them.  Same with colour.
 */
-void UpdateSprite(uint8_t slot, uint8_t pointer, uint16_t x, uint8_t y, uint8_t color);
-// Simple.  For rendering only.
-void SetMulticolors(uint8_t backgroundColor, uint8_t charColor1, uint8_t charColor2, uint8_t spriteColor1, uint8_t spriteColor2);
-// Simple.  For rendering only.
-void SetBorderColor(uint8_t borderColor);
+void UpdateSprite(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color);
 // Sets specifically the VIC Sprite Enable register, which only supports up to 8 slots.  That includes Raylib's emulated sprites.
-void EnableSprites(uint8_t enableMask);
+void EnableSprites(const uint8_t enableMask);
+
+// Simple.  For rendering only.  Combined with background because most of the time, you're going to update all of them to change day/night cycles or seasons.
+void SetMulticolors(const uint8_t backgroundColor, const uint8_t charColor1, const uint8_t charColor2, const uint8_t spriteColor1, const uint8_t spriteColor2);
+// Simple.  Useful for flashes.  For rendering only.
+void SetBorderColor(const uint8_t borderColor);
+
 
 // Set a character on the FRONT BUFFER.
-void SetChar(const uint8_t newChar, const uint8_t x, const uint8_t y, const uint8_t color);
+void SetChar(const uint8_t newChar, const uint8_t x, const uint8_t y);
+// Set just the colour.  Separated so that damage flashes are optimized.  Inlines very nicely beside SetChar though.
+void SetColor(const uint8_t color, const uint8_t x, const uint8_t y);
+/*
+* Push a character at that coordinate to the SWAP BUFFER,
+* such as to display an image on top of background to be restored later.
+* For safety, this also pushes the index at COLOR_RAM into COLOR_BACK (at $b000)
+* You're allowed to do this explicitly so that objects that resize etc
+* don't push their previous sizes to the back.
+*/ 
 void PushCharToSwap(const uint8_t x, const uint8_t y);
-// Restore a character from the SWAP BUFFER.  Useful for temporary text displays that need to restore tiles behind them.
+/*
+* Restore a character at that coordinate from SWAP to FRONT BUFFER,
+* such as to recover the background that an image drew on top of.
+* For safety, this also pushes the index at COLOR_RAM into COLOR_BACK (at $b000)
+*/ 
 void RestoreChar(const uint8_t x, const uint8_t y);
+// Get a character on the FRONT BUFFER.  Useful for collision detection.
+uint8_t GetChar(const uint8_t x, const uint8_t y);
+// Get a color on the COLOR RAM.  Useful for rarity detection (shiny metals etc).  Named C64 to avoid Raylib name.
+uint8_t GetC64Color(const uint8_t x, const uint8_t y);
 
 // Get current pressed key.
-bool GetC64KeyDown(C64KeyCode keyCode);
+bool GetC64KeyDown(const C64KeyCode keyCode);
 // Get current held joystick direction.
-bool GetStickDown(C64StickCode stickCode);
+bool GetStickDown(const C64StickCode stickCode);
 
 // Uses the SID or Raylib's random range to return an 8-bit value.
 uint8_t GetRandom8Bit(void);

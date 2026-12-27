@@ -25,7 +25,7 @@ ExternalProject_Add(dasm_build
     BUILD_BYPRODUCTS "${DASM_BIN}"
 )
 
-# Helper function to assemble a .s file with DASM
+# Helper function to assemble a .s file with DASM and always generate a C symbol header
 function(add_dasm_target TARGET_NAME SOURCE_FILE OUTPUT_FILE)
     cmake_parse_arguments(ARG "" "FORMAT" "DEPENDS" ${ARGN})
     if(NOT ARG_FORMAT)
@@ -33,19 +33,39 @@ function(add_dasm_target TARGET_NAME SOURCE_FILE OUTPUT_FILE)
     endif()
 
     set(OUT_PATH "${CMAKE_CURRENT_BINARY_DIR}/${OUTPUT_FILE}")
+    set(SYM_PATH "${OUT_PATH}.sym")
+    
+    # Automatically name the header after OUTPUT_FILE (e.g., loader.prg -> loader.h)
+    get_filename_component(BASE_NAME "${OUTPUT_FILE}" NAME_WE)
+    set(HDR_PATH "${CMAKE_CURRENT_BINARY_DIR}/${BASE_NAME}.h")
+    set(SCRIPT_PATH "${CMAKE_CURRENT_BINARY_DIR}/${TARGET_NAME}_gen_hdr.cmake")
+
+    # Build-time script to convert DASM symbols into C #defines
+    file(WRITE "${SCRIPT_PATH}" "
+        file(READ \"\${SYM_FILE}\" SYM_TEXT)
+        string(REGEX MATCHALL \"[A-Za-z_][A-Za-z0-9_]*[ \\t]+[0-9a-fA-F]+\" MATCHES \"\${SYM_TEXT}\")
+        set(HDR_OUT \"#pragma once\\n#include <stdint.h>\\n\\n\")
+        foreach(M IN LISTS MATCHES)
+            string(REGEX REPLACE \"^([A-Za-z_][A-Za-z0-9_]*)[ \\t]+([0-9a-fA-F]+)\" \"#define \\\\1 0x\\\\2u\\n\" LINE \"\${M}\")
+            string(APPEND HDR_OUT \"\${LINE}\")
+        endforeach()
+        file(WRITE \"\${HDR_FILE}\" \"\${HDR_OUT}\")
+    ")
 
     add_custom_command(
-        OUTPUT "${OUT_PATH}"
+        OUTPUT "${OUT_PATH}" "${SYM_PATH}" "${HDR_PATH}"
         COMMAND "${DASM_BIN}" "${CMAKE_CURRENT_SOURCE_DIR}/${SOURCE_FILE}"
                 "-f${ARG_FORMAT}"
                 "-o${OUT_PATH}"
+                "-s${SYM_PATH}"
                 "-I${CMAKE_CURRENT_SOURCE_DIR}/loader"
+        COMMAND "${CMAKE_COMMAND}" "-DSYM_FILE=${SYM_PATH}" "-DHDR_FILE=${HDR_PATH}" -P "${SCRIPT_PATH}"
         DEPENDS "${DASM_BIN}" "${CMAKE_CURRENT_SOURCE_DIR}/${SOURCE_FILE}" ${ARG_DEPENDS}
-        COMMENT "Assembling ${SOURCE_FILE} -> ${OUTPUT_FILE}"
+        COMMENT "Assembling ${SOURCE_FILE} -> ${OUTPUT_FILE} (+ ${BASE_NAME}.h)"
         VERBATIM
     )
 
-    add_custom_target(${TARGET_NAME} ALL DEPENDS "${OUT_PATH}")
+    add_custom_target(${TARGET_NAME} ALL DEPENDS "${OUT_PATH}" "${SYM_PATH}" "${HDR_PATH}")
     add_dependencies(${TARGET_NAME} dasm_build)
 endfunction()
 
@@ -85,6 +105,7 @@ set(GAME_SRC
 set(GAME_INC_DIRS
     "${CMAKE_CURRENT_SOURCE_DIR}/game"
     "${CMAKE_CURRENT_SOURCE_DIR}/framework"
+    "${CMAKE_CURRENT_BINARY_DIR}"
 )
 set(GAME_INC_FLAGS ${GAME_INC_DIRS})
 list(TRANSFORM GAME_INC_FLAGS PREPEND -I)

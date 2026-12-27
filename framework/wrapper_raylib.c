@@ -104,7 +104,6 @@ static inline Color VICColorToRaylibColor(uint8_t color)
 
 
 
-
 /*----------------------------------------------------------
 *   FUNCTION IMPLEMENTATION FOR FRAMEWORK_H
 *///--------------------------------------------------------
@@ -320,12 +319,12 @@ void Render(void)
     EndDrawing();
 }
 
-void SetBorderColor(uint8_t borderColor)
+void SetBorderColor(const uint8_t borderColor)
 {
     currentBorderColor = borderColor;
 }
 
-void SetMulticolors(uint8_t backgroundColor, uint8_t charColor1, uint8_t charColor2, uint8_t spriteColor1, uint8_t spriteColor2)
+void SetMulticolors(const uint8_t backgroundColor, const uint8_t charColor1, const uint8_t charColor2, const uint8_t spriteColor1, const uint8_t spriteColor2)
 {
     currentBGColor0 = backgroundColor;
     currentBGColor1 = charColor1;
@@ -335,7 +334,7 @@ void SetMulticolors(uint8_t backgroundColor, uint8_t charColor1, uint8_t charCol
     currentSpMc1 = spriteColor2;
 }
 
-void EnableSprites(uint8_t enableMask)
+void EnableSprites(const uint8_t enableMask)
 {
     for (int i = 0; i < 8; i++)
     {
@@ -344,7 +343,7 @@ void EnableSprites(uint8_t enableMask)
     }
 }
 
-void UpdateSprite(uint8_t slot, uint8_t pointer, uint16_t x, uint8_t y, uint8_t color)
+void UpdateSprite(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color)
 {
     vicRam[currentScreenStart + SCREEN_SPRITE_START] = pointer;
     spriteRenderRegisters[slot].x = x;
@@ -380,7 +379,7 @@ bool GetStickTrigger(void)
     return IsKeyPressed(KEY_LEFT_SHIFT) || gamepadButton;
 }
 
-bool GetStickDown(C64StickCode stickCode)
+bool GetStickDown(const C64StickCode stickCode)
 {
     uint8_t current = C64_JOY_NONE;
 
@@ -405,7 +404,7 @@ bool GetStickDown(C64StickCode stickCode)
     return (current & stickCode) == stickCode;
 }
 
-bool GetC64KeyDown(C64KeyCode keyCode)
+bool GetC64KeyDown(const C64KeyCode keyCode)
 {
     bool gamepadEquivalentDown = false;
     if (IsGamepadAvailable(0))
@@ -435,7 +434,8 @@ bool GetC64KeyDown(C64KeyCode keyCode)
     return gamepadEquivalentDown || keyboardDown;
 }
 
-void LoadAsset(uint8_t hexcodeFilename, uint16_t addr)
+// NOTE: We don't decrunch in here for simplicity sake.  So the files that ship with the Raylib build will be uncompressed .bin.
+void LoadAsset(uint8_t hexcodeFilename, const uint16_t addr)
 {
     if ((addr < 0x4000U) || (addr > 0xAFFFU))
     {
@@ -487,7 +487,7 @@ void LoadAsset(uint8_t hexcodeFilename, uint16_t addr)
     UnloadFileData(outData);
 }
 
-void SaveSlot(uint8_t slot)
+void SaveSlot(const uint8_t slot)
 {
     char nameBuffer[14];
 
@@ -499,7 +499,7 @@ void SaveSlot(uint8_t slot)
     SaveFileData(hexFileName, saveRam, 768);
 }
 
-void LoadSlot(uint8_t slot)
+void LoadSlot(const uint8_t slot)
 {
     char nameBuffer[14];
 
@@ -528,10 +528,17 @@ void LoadSlot(uint8_t slot)
     }
 }
 
-void SetChar(const uint8_t newChar, const uint8_t x, const uint8_t y, const uint8_t color)
+void SetChar(const uint8_t newChar, const uint8_t x, const uint8_t y)
 {
     const uint16_t characterAddress = x + (y * 40);
+    
     vicRam[characterAddress] = newChar;
+}
+
+void SetColor(const uint8_t color, const uint8_t x, const uint8_t y)
+{
+    const uint16_t characterAddress = x + (y * 40);
+    
     vicColorRam[characterAddress] = color;
 }
 
@@ -546,5 +553,17 @@ void RestoreChar(const uint8_t x, const uint8_t y)
 {
     const uint16_t characterAddress = x + (y * 40);
     vicRam[characterAddress] = vicRam[characterAddress + currentScreenBackStart];
-    vicColorSwapRam[characterAddress] = vicColorRam[characterAddress];
+    vicColorRam[characterAddress] = vicColorSwapRam[characterAddress];
+}
+
+uint8_t GetChar(const uint8_t x, const uint8_t y)
+{
+    const uint16_t characterAddress = x + (y * 40);
+    return vicRam[characterAddress];
+}
+
+uint8_t GetC64Color(const uint8_t x, const uint8_t y)
+{
+    const uint16_t characterAddress = x + (y * 40);
+    return vicColorRam[characterAddress];
 }
