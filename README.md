@@ -55,7 +55,7 @@ otherwise it will overlap memory outside of $5800-$7FFF
 - [x] Save I/O
 - [x] Fastloading Saves
 - [x] Fastsaving Saves
-- [ ] Screen splitting
+- [x] Screen splitting
 - [ ] Playing SID
 - [ ] REU
 - [ ] Sprite Multiplexing
@@ -64,11 +64,11 @@ otherwise it will overlap memory outside of $5800-$7FFF
 
 ## Shared Library Features
 - [ ] AABB Collision
-- [ ] Trace Collision
 - [ ] Char Image Put
 - [ ] Text Parsing
 - [ ] Save-file by Struct
 - [ ] Coroutines
+- [ ] Clear Screen
 
 # C64 Memory Map
 - $0000 - $01FF system mem. 

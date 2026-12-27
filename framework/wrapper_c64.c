@@ -10,6 +10,7 @@
 *   INTERNAL DEFINES
 *///--------------------------------------------------------
 
+// These are used by one byte pokes, so no need to volatile pointer them.
 #define CPU_DDR  (0x00U)
 #define CPU_PORT (0x01U)
 #define KERNAL_BASIC_ON (0x37U)
@@ -23,6 +24,11 @@
 #define CHAR_MENU (0x4800U)
 #define CHAR_LEVEL (0x5000U)
 #define SAVE_START (0x0400U)
+#define VIC_CURRENTCHAR_MENU (0x02U);
+#define VIC_CURRENTCHAR_PLAYFIELD (0x04U);
+
+// Two byte write when doing =
+#define HW_IRQ_VEC (*(volatile uint16_t *)0xFFFE)
 
 // Some static const arrays need to stay out of zero page, otherwise register spilling becomes too common after LTO.
 #define NO_ZP_RODATA __attribute__((section(".rodata.nozp")))
@@ -81,15 +87,48 @@ NO_ZP_RODATA static const uint8_t colBackRowHi[25]   = ROW_HI_TABLE(COLOR_BACK);
 *///--------------------------------------------------------
 
 static bool shouldExit = false;
-static uint16_t rng_state = 0xace1U; // Fallback non-zero seed.
+static uint16_t rngState = 0xace1U; // Fallback non-zero seed.
 static uint8_t currentStick = 0xffU; // Just optimizes out uneccessary rechecks per frame.
+static uint16_t splitLine = 251;    // By default, don't split.
+
 
 
 /*----------------------------------------------------------
 *   INTERNAL FUNCTIONS
 *///--------------------------------------------------------
 
+// Visible space ends at line 251, don't complicate it.
+static inline void SetVICIRQLine(const uint8_t line)
+{
+    VIC.rasterline = line;
+    VIC.ctrl1 &= 0x7F;
+}
 
+__attribute__((interrupt_norecurse)) 
+void IRQSplitScreen(void) {
+    // Assume charswap.
+    if (VIC.rasterline < VIC_CHAR_END_FRAME_LINE)
+    {
+        // Select VIC Screen and Charset to $4000 and $4800
+        // This puts the menu beneath the screen.
+        VIC.addr = VIC_CURRENTCHAR_MENU;
+
+        SetVICIRQLine(VIC_CHAR_END_FRAME_LINE);
+    }
+    // Can also end up here if the splitLine was also 251.
+    else
+    {
+        // Select VIC Screen and Charset to $4000 and $4800
+        // This puts the playfield above the menu next time we start the top of the frame.
+        VIC.addr = VIC_CURRENTCHAR_PLAYFIELD;
+
+        // Give time to store away registers.
+        SetVICIRQLine(splitLine - 1);
+    }
+
+    // Acknowledge the VIC-II raster interrupt (Interrupt Request Register: $D019)
+    VIC.irr = 0x01;
+}
 
 
 
@@ -97,11 +136,32 @@ static uint8_t currentStick = 0xffU; // Just optimizes out uneccessary rechecks 
 *   FUNCTION IMPLEMENTATION FOR FRAMEWORK
 *///--------------------------------------------------------
 
-void Start(uint8_t menuCharsetHexFilename)
+void Start(const uint8_t menuCharsetHexFilename)
 {
     // Don't let the unbanked KERNAL cause issues.
     SEI();
     POKE(CPU_PORT, KERNAL_BASIC_OFF);
+
+    // Disable CIA-1 and CIA-2 timer interrupts and acknowledge pending ones
+    CIA1.icr = 0x7F;
+    CIA2.icr = 0x7F;
+    (void)CIA1.icr;
+    (void)CIA2.icr;
+
+    // Point hardware IRQ vector directly to our C ISR
+    HW_IRQ_VEC = (uint16_t)&IRQSplitScreen;
+
+    // Set to only show menu chars by default.
+    SetVICIRQLine(VIC_CHAR_TOP_LINE);
+
+    // Enable VIC-II raster interrupts (Interrupt Mask Register: $D01A)
+    VIC.imr = 0x01;
+
+    // Clear any pending VIC-II interrupts
+    VIC.irr = 0x0F;
+
+    // Now that kernal interrupt is overridden, let's reenable them.
+    CLI();
 
     // Let's load everything before we switch screens, holding the BASIC screen for as long as needed.
     LoadAsset(menuCharsetHexFilename, MENU_CHAR);
@@ -119,7 +179,7 @@ void Start(uint8_t menuCharsetHexFilename)
     CIA2.pra = (CIA2.pra & 0xfcU) | 0x02U;
 
     // Select VIC Screen and Charset to $4000 and $4800
-    VIC.addr = 0x02U;
+    VIC.addr = VIC_CURRENTCHAR_MENU;
 
     // Enforce enable multicolor character mode.
     VIC.ctrl2 |= 0x10U;
@@ -133,9 +193,7 @@ void Start(uint8_t menuCharsetHexFilename)
     // Generate a fresh random seed by using CIA1's 10th of a second since live as MSB, and VIC Raster Line as LSB.
     uint16_t seed = ((uint16_t)CIA1.ta_lo) | VIC.rasterline;
     // Seed cannot be zero otherwise LFSR fails to multiply.
-    rng_state = (seed != 0) ? seed : 0xace1U;
-
-    
+    rngState = (seed != 0) ? seed : 0xace1U;
 }
 
 void Cleanup(void)
@@ -162,6 +220,12 @@ void Render(void)
 
     // Control Port 2 is on PRA, not PRB.
     currentStick = CIA1.pra;
+}
+
+void SetScreenSplit(uint8_t line)
+{
+    // Give time for register saving.
+    SetVICIRQLine(line - 1);
 }
 
 void SetBorderColor(const uint8_t borderColor)
@@ -210,14 +274,14 @@ void UpdateSprite(const uint8_t slot, const uint8_t pointer, const uint16_t x, c
 // Fast 16-bit Galois LFSR
 uint8_t GetRandom8Bit(void)
 {
-    uint8_t lsb = rng_state & 1;
-    rng_state >>= 1;
+    uint8_t lsb = rngState & 1;
+    rngState >>= 1;
     if (lsb)
     {
-        rng_state ^= 0xb400;
+        rngState ^= 0xb400;
     }
     // XOR the high and low bytes for better 8-bit distrubtion (less bias)
-    return (uint8_t)(rng_state ^ (rng_state >> 8));
+    return (uint8_t)(rngState ^ (rngState >> 8));
 }
 
 void RequestC64Exit(void)

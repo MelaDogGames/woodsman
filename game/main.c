@@ -6,6 +6,10 @@
 
 #include "framework.h"
 
+// Used for the line pingpong test in BounceMark
+uint8_t currentSplitLine = 151;
+int8_t currentSplitLineDelta = 1;
+
 // Struct of Arrays style, for optimization on 6502.  More important than cache hits are on x86/ARM.
 typedef struct
 {
@@ -59,6 +63,14 @@ void BounceMark(void)
 
         UpdateSprite(i, sprites.p[i], sprites.x[i], sprites.y[i], sprites.c[i]);
     }
+
+    currentSplitLine += currentSplitLineDelta;
+    // Only split in visible space.
+    if ((currentSplitLine == VIC_CHAR_BOTTOM_LINE) || (currentSplitLine == VIC_CHAR_TOP_LINE))
+    {
+        currentSplitLineDelta = -currentSplitLineDelta;
+    }
+    SetScreenSplit(currentSplitLine);
 }
 
 void SaveSprites()
@@ -100,6 +112,8 @@ int main(void)
 {
     // Load the menu char rom 10.chr.
     Start(0x10U);
+    // Load the split char rom 11.chr.
+    LoadAsset(0x11U, PLAYFIELD_CHAR);
 
     for (uint8_t y = 0; y < 25; y++)
     {

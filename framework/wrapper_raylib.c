@@ -30,8 +30,10 @@ static const Color palette[16] = {
     { 138, 138, 138, 255 }, { 179, 236, 145, 255 }, { 134, 122, 222, 255 }, { 179, 179, 179, 255 }
 };
 static const float STICK_DEADZONE = 0.5f;
-static const uint16_t currentScreenStart = 0x0000U;
-static const uint16_t currentScreenBackStart = 0x0400U;
+static const uint16_t frontScreenStart = 0x0000U;
+static const uint16_t swapScreenStart = 0x0400U;
+static const uint16_t menuCharStart = 0x0800U;
+static const uint16_t playfieldCharStart = 0x1000U;
 
 
 /*----------------------------------------------------------
@@ -68,8 +70,8 @@ static int locSpMc0 = 0;
 static int locSpMc1 = 0;
 static Vector4 paletteVec4[16];
 
-static uint16_t currentCharStart = 0x0800U;
 static uint8_t currentBorderColor = C64_LIGHTBLUE;
+static uint8_t currentSplitLine = 251;
 
 // These are passed to shaders which does SHADER_UNIFORM_INT
 static int currentBGColor0 = C64_BLUE;
@@ -108,7 +110,7 @@ static inline Color VICColorToRaylibColor(uint8_t color)
 *   FUNCTION IMPLEMENTATION FOR FRAMEWORK_H
 *///--------------------------------------------------------
 
-void Start(uint8_t menuCharsetHexFilename)
+void Start(const uint8_t menuCharsetHexFilename)
 {
     for (uint16_t i = 0; i < 16384; i++) {
         // VICE-style short-period DRAM init pattern (00 00 FF FF FF FF 00 00...)
@@ -212,7 +214,8 @@ void Render(void)
 
         // Convert the 16KB-relative charset byte offset into a Y pixel coordinate
         // (128px width = 16 bytes per pixel row -> divide byte offset by 16)
-        float charsetAtlasY = (float)(currentCharStart >> 4U);
+        float menuAtlasY = (float)(menuCharStart >> 4U);
+        float playfieldAtlasY = (float)(playfieldCharStart >> 4U);
 
         // Setup once before the loop
         BeginShaderMode(multicolorShader);
@@ -223,26 +226,44 @@ void Render(void)
 
         uint8_t col = 0, row = 0;
         for (uint16_t i = 0; i < 1000; i++) {
-            uint8_t screenCode = vicRam[currentScreenStart + i];
+            uint8_t screenCode = vicRam[frontScreenStart + i];
             uint8_t colorCode  = vicColorRam[i] & 0x0fU;
 
-            Rectangle src = {
-                .x = (float)((screenCode & 0x0fU) << 3U),
-                .y = charsetAtlasY + (float)((screenCode >> 4U) << 3U),
-                .width = 8.0f,
-                .height = 8.0f
-            };
+            float srcX = (float)((screenCode & 0x0fU) << 3U);
+            float srcYOffset = (float)((screenCode >> 4U) << 3U);
 
-            Rectangle dst = {
-                .x = screenOriginX + (float)col * charSize,
-                .y = screenOriginY + (float)row * charSize,
-                .width = charSize,
-                .height = charSize
-            };
+            float dstX = screenOriginX + (float)col * charSize;
+            float dstY = screenOriginY + (float)row * charSize;
 
             // Encode raw 4-bit color RAM value into tint.r so Raylib keeps batching
             Color encodedTint = { colorCode, 255, 255, 255 };
-            DrawTexturePro(vicBankAsTexture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+
+            int rowTopY    = row * 8;
+            int rowBottomY = rowTopY + 8;
+
+            if (currentSplitLine >= rowBottomY) {
+                // Entire character is above the split line -> playfield charset
+                Rectangle src = { srcX, playfieldAtlasY + srcYOffset, 8.0f, 8.0f };
+                Rectangle dst = { dstX, dstY, 8.0f, 8.0f };
+                DrawTexturePro(vicBankAsTexture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+            } else if (currentSplitLine <= rowTopY) {
+                // Entire character is at or below the split line -> menu charset
+                Rectangle src = { srcX, menuAtlasY + srcYOffset, 8.0f, 8.0f };
+                Rectangle dst = { dstX, dstY, 8.0f, 8.0f };
+                DrawTexturePro(vicBankAsTexture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+            } else {
+                // Split occurs mid-character (1:1 pixel mapping)
+                float topPx    = (float)(currentSplitLine - rowTopY);
+                float bottomPx = 8.0f - topPx;
+
+                Rectangle srcTop = { srcX, playfieldAtlasY + srcYOffset, 8.0f, topPx };
+                Rectangle dstTop = { dstX, dstY, 8.0f, topPx };
+                DrawTexturePro(vicBankAsTexture, srcTop, dstTop, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+
+                Rectangle srcBot = { srcX, menuAtlasY + srcYOffset + topPx, 8.0f, bottomPx };
+                Rectangle dstBot = { dstX, dstY + topPx, 8.0f, bottomPx };
+                DrawTexturePro(vicBankAsTexture, srcBot, dstBot, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+            }
 
             if (++col == 40) {
                 col = 0;
@@ -262,7 +283,7 @@ void Render(void)
             if (!sp->enabled) continue;
 
             // Sprite data pointer at end of current screen RAM in vicRam ($03F8..$03FF)
-            uint8_t ptr = vicRam[currentScreenStart + 0x03F8U + s];
+            uint8_t ptr = vicRam[frontScreenStart + SCREEN_SPRITE_START + s];
 
             Rectangle src = {
                 .x = (float)((ptr & 0x01U) << 6U),
@@ -324,6 +345,11 @@ void Render(void)
     EndDrawing();
 }
 
+void SetScreenSplit(uint8_t line)
+{
+    currentSplitLine = line - VIC_CHAR_TOP_LINE;
+}
+
 void SetBorderColor(const uint8_t borderColor)
 {
     currentBorderColor = borderColor;
@@ -350,7 +376,7 @@ void SetSpritesEnabled(const uint8_t enableMask)
 
 void UpdateSprite(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color)
 {
-    vicRam[currentScreenStart + SCREEN_SPRITE_START] = pointer;
+    vicRam[frontScreenStart + SCREEN_SPRITE_START + slot] = pointer;
     spriteRenderRegisters[slot].x = x;
     spriteRenderRegisters[slot].y = y;
     spriteRenderRegisters[slot].color = color;
@@ -570,14 +596,14 @@ void SetColor(const uint8_t color, const uint8_t x, const uint8_t y)
 void PushCharToSwap(const uint8_t x, const uint8_t y)
 {
     const uint16_t characterAddress = x + (y * 40);
-    vicRam[characterAddress + currentScreenBackStart] = vicRam[characterAddress];
+    vicRam[characterAddress + swapScreenStart] = vicRam[characterAddress];
     vicColorSwapRam[characterAddress] = vicColorRam[characterAddress];
 }
 
 void RestoreChar(const uint8_t x, const uint8_t y)
 {
     const uint16_t characterAddress = x + (y * 40);
-    vicRam[characterAddress] = vicRam[characterAddress + currentScreenBackStart];
+    vicRam[characterAddress] = vicRam[characterAddress + swapScreenStart];
     vicColorRam[characterAddress] = vicColorSwapRam[characterAddress];
 }
 

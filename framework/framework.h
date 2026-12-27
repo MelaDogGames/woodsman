@@ -10,7 +10,11 @@
 #include <stdbool.h>
 
 #define MENU_CHAR             0x4800U
+#define PLAYFIELD_CHAR        0x5000U
 #define SCREEN_SPRITE_START   0x03f8U
+#define VIC_CHAR_TOP_LINE     51
+#define VIC_CHAR_BOTTOM_LINE  250
+#define VIC_CHAR_END_FRAME_LINE 251
 
 #define C64_BLACK             0x00
 #define C64_WHITE             0x01
@@ -89,8 +93,13 @@ void WriteSaveMemory(const uint8_t data, const uint16_t index);
 // Get a byte in the save area.  Starts at 0, up to 767
 uint8_t ReadSaveMemory(const uint16_t index);
 
-// Sets where on the screen it will change between char roms.  On C64 this is IRQ, on Raylib this forces the raster emulator to understand where to draw the next rectangle.
-void SetScreenSplit(const uint16_t line);
+/*
+* Sets where on the screen it will change between char roms.  
+* On C64 this is IRQ, on Raylib this forces the raster emulator to understand where to draw the next rectangle. 
+* If you do line 251, it will stop swaps altogether and just playfield,
+* Where as if you do line 0, only the menu will be visible.
+*/ 
+void SetScreenSplit(const uint8_t line);
 
 /* 
 * REQUIRED SOMEWHERE IN while(ShouldC64Exit()) { }.
@@ -155,7 +164,7 @@ bool ShouldC64Exit(void);
 void RequestC64Exit(void);
 
 // REQUIRED AT START OF main().  This will disable KERNAL, clear the new screen, load the menu charset specified, etc.
-void Start(uint8_t menuCharsetHexFilename);
+void Start(const uint8_t menuCharsetHexFilename);
 
 // REQUIRED AT END OF main().  This will allow return back to caller, usually the fastloader (or exit back to Desktop on PC).
 void Cleanup(void);
