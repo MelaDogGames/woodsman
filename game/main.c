@@ -98,20 +98,15 @@ void LoadSprites()
 
 int main(void)
 {
-    Start();
-
     // Load the menu char rom 10.chr.
-    LoadAsset(0x10U, MENU_CHAR);
+    Start(0x10U);
 
     for (uint8_t y = 0; y < 25; y++)
     {
         for (uint8_t x = 0; x < 40; x++)
         {
-            // Enforce clearing the screen for VICE's random noise emulation, and real hardware RAM warmups.
-            SetChar(0, x, y);
-            SetColor(C64_MCWHITE, x, y);
-            PushCharToSwap(x, y);
             SetChar(GetRandom8Bit(), x, y);
+            SetColor(C64_MCWHITE, x, y);
         }
     }
 

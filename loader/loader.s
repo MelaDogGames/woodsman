@@ -107,3 +107,6 @@ LoaderProcessorPort   = $01
 
     align 256
 depackBuffer:   ds.b 256
+
+    align 256
+COLOR_BACK:

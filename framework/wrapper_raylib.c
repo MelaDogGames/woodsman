@@ -108,7 +108,7 @@ static inline Color VICColorToRaylibColor(uint8_t color)
 *   FUNCTION IMPLEMENTATION FOR FRAMEWORK_H
 *///--------------------------------------------------------
 
-void Start(void)
+void Start(uint8_t menuCharsetHexFilename)
 {
     for (uint16_t i = 0; i < 16384; i++) {
         // VICE-style short-period DRAM init pattern (00 00 FF FF FF FF 00 00...)
@@ -117,9 +117,14 @@ void Start(void)
         vicRam[i] = base;
     }
 
-    for (uint16_t c = 0; c < 1024; c++) {
-        vicColorRam[c] = C64_LIGHTBLUE;
-    }
+    // Let's load everything before we switch screens, holding the BASIC screen for as long as needed.
+    LoadAsset(menuCharsetHexFilename, MENU_CHAR);
+
+    // Enforce clearing the screen for VICE's random noise emulation, and real hardware RAM warmups.
+    memset(vicRam, 0x00U, 1000);
+    memset(&vicRam[1024], 0x00U, 1000);
+    memset(vicColorSwapRam, 0x00U, 1000);
+    memset(vicColorRam, 0x00U, 1000);
 
     SetTargetFPS(50);
 
@@ -442,7 +447,7 @@ void LoadAsset(uint8_t hexcodeFilename, const uint16_t addr)
         return;
     }
 
-    char assetPath[64];
+    char assetPath[14];
     snprintf(assetPath, sizeof(assetPath), "assets/%02x.bin", hexcodeFilename);
 
     int dataSize = 0;

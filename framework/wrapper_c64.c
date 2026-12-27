@@ -1,5 +1,7 @@
 #include "framework.h"
 #include "loader.h"
+#include <stdio.h>
+#include <string.h>
 #include <c64.h>
 #include <6502.h>
 #include <peekpoke.h>
@@ -16,7 +18,8 @@
 #define SCREEN_FRONT (0x4000U)
 #define SCREEN_BACK (0x4400U)
 #define COLOR_FRONT (0xd800U)
-#define COLOR_BACK (0xb000U)
+// Now provided by loader.s symbols so we don't waste all that space ahead of it.
+//#define COLOR_BACK (0xb000U) 
 #define CHAR_MENU (0x4800U)
 #define CHAR_LEVEL (0x5000U)
 #define SAVE_START (0x0400U)
@@ -79,7 +82,7 @@ NO_ZP_RODATA static const uint8_t colBackRowHi[25]   = ROW_HI_TABLE(COLOR_BACK);
 
 static bool shouldExit = false;
 static uint16_t rng_state = 0xace1U; // Fallback non-zero seed.
-static uint8_t currentStick = 0xffU;
+static uint8_t currentStick = 0xffU; // Just optimizes out uneccessary rechecks per frame.
 
 
 /*----------------------------------------------------------
@@ -94,11 +97,20 @@ static uint8_t currentStick = 0xffU;
 *   FUNCTION IMPLEMENTATION FOR FRAMEWORK
 *///--------------------------------------------------------
 
-void Start(void)
+void Start(uint8_t menuCharsetHexFilename)
 {
     // Don't let the unbanked KERNAL cause issues.
     SEI();
     POKE(CPU_PORT, KERNAL_BASIC_OFF);
+
+    // Let's load everything before we switch screens, holding the BASIC screen for as long as needed.
+    LoadAsset(menuCharsetHexFilename, MENU_CHAR);
+
+    // Enforce clearing the screen for VICE's random noise emulation, and real hardware RAM warmups.
+    memset((uint8_t*)SCREEN_FRONT, 0x00U, 1000);
+    memset((uint8_t*)SCREEN_BACK, 0x00U, 1000);
+    memset((uint8_t*)COLOR_BACK, 0x00U, 1000);
+    // We wait until the bank is switched to do the colour clearing.
 
     // Set bits 0 and 1 to output.
     CIA2.ddra |= 0x03U;
@@ -115,10 +127,15 @@ void Start(void)
     // Enforce multicolor sprites.
     VIC.spr_mcolor = 0xffU;
 
+    // NOW we colour ram clear.
+    memset((uint8_t*)COLOR_FRONT, 0x00U, 1000);
+
     // Generate a fresh random seed by using CIA1's 10th of a second since live as MSB, and VIC Raster Line as LSB.
     uint16_t seed = ((uint16_t)CIA1.ta_lo) | VIC.rasterline;
     // Seed cannot be zero otherwise LFSR fails to multiply.
     rng_state = (seed != 0) ? seed : 0xace1U;
+
+    
 }
 
 void Cleanup(void)
@@ -137,6 +154,14 @@ void Render(void)
 
     // Then wait until frame ends.
     while (!(VIC.ctrl1 & 0x80U) && (VIC.rasterline < 250)) { }
+
+    // Now we get the input state of the joysticks at the end of this frame to optimize masked checks later.
+    // Both ports as inputs so neither side drives the keyboard matrix.
+    CIA1.ddra = 0x00;
+    CIA1.ddrb = 0x00;
+
+    // Control Port 2 is on PRA, not PRB.
+    currentStick = CIA1.pra;
 }
 
 void SetBorderColor(const uint8_t borderColor)
@@ -202,17 +227,16 @@ void RequestC64Exit(void)
 
 bool GetStickDown(const C64StickCode stickCode)
 {
-    // Both ports as inputs so neither side drives the keyboard matrix
-    CIA1.ddra = 0x00;
-    CIA1.ddrb = 0x00;
-
+    // stickCode is updated once per frame.
     // Buttons are active LOW, not high.
-    // Control Port 2 is on PRA, not PRB.
-    return !(CIA1.pra & stickCode);
+    return !(currentStick & stickCode);
 }
 
 bool GetC64KeyDown(const C64KeyCode keyCode)
 {
+    // Unfortunately keyboard polls are driven per request to a hardware matrix.
+    // So for each key being tested on a frame, we have to do this again.
+    // Can't just cache a single bitmask byte like we can a joystick.
     uint8_t col_mask = BIT_MASK[keyCode >> 3];
     uint8_t row_mask = BIT_MASK[keyCode & 0x07];
     bool pressed;

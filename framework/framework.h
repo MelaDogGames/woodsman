@@ -154,8 +154,8 @@ bool ShouldC64Exit(void);
 // Set the exit flag manually.
 void RequestC64Exit(void);
 
-// REQUIRED AT START OF main().  This will enforce multicolor char and sprite mode, and disable KERNAL.
-void Start(void);
+// REQUIRED AT START OF main().  This will disable KERNAL, clear the new screen, load the menu charset specified, etc.
+void Start(uint8_t menuCharsetHexFilename);
 
 // REQUIRED AT END OF main().  This will allow return back to caller, usually the fastloader (or exit back to Desktop on PC).
 void Cleanup(void);

@@ -41,7 +41,6 @@ Except for the C64 target to LLVM-MOS, of course.
 NOTE, SAVE FILES ARE NAMED F8 TO FF, DO NOT USE FOR YOUR ASSET NAMES.
 YOU MUST NAME YOUR ASSET FILES IN HEX.
 
-
 ## Cross Platform Wrapper Features
 - [x] Input
 - [x] Multicolor
@@ -54,8 +53,8 @@ YOU MUST NAME YOUR ASSET FILES IN HEX.
 - [x] Save I/O
 - [x] Fastloading Saves
 - [x] Fastsaving Saves
-- [ ] Playing SID
 - [ ] Screen splitting
+- [ ] Playing SID
 - [ ] REU
 - [ ] Sprite Multiplexing
 - [ ] Hi-Res
@@ -65,8 +64,9 @@ YOU MUST NAME YOUR ASSET FILES IN HEX.
 - [ ] AABB Collision
 - [ ] Trace Collision
 - [ ] Char Image Put
-- [ ] Text Put
+- [ ] Text Parsing
 - [ ] Save-file by Struct
+- [ ] Coroutines
 
 # C64 Memory Map
 - $0000 - $01FF system mem. 
@@ -77,7 +77,6 @@ YOU MUST NAME YOUR ASSET FILES IN HEX.
 - $5000 - $57FF playfield char mem (swappable 2K) 
 - $5800 - $7FFF sprite mem (swappable 10K) 
 - $8000 - $AFFF SID music/sfx space (12K) 
-- $B000 - $B3FF Color RAM swap buffer (TODO: move to CFFF later if we can fit it)
-- $B400 - $BFFF C stack (WARNING: LLVM-MOS DOES NOT KEEP LIMIT) 
-- $C000 - $CFFF Covert Bitops Loader and [TODO: SID Player] resident area 
+- $B000 - $BFFF C stack (WARNING: LLVM-MOS DOES NOT KEEP LIMIT) 
+- $C000 - $CFFF Covert Bitops Loader and Color BACK area.
 - $D000 - $FFFF system mem (KERNAL remains assumed, even though disabled, just in case Covert Bitops Loader falls back.)
