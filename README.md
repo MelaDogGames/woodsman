@@ -56,7 +56,8 @@ otherwise it will overlap memory outside of $5800-$7FFF
 - [x] Fastloading Saves
 - [x] Fastsaving Saves
 - [x] Screen splitting
-- [ ] Playing SID
+- [ ] SID Music
+- [ ] SID SFX Packing
 - [ ] REU
 - [ ] Sprite Multiplexing
 - [ ] Hi-Res
