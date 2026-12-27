@@ -489,6 +489,11 @@ void LoadAsset(uint8_t hexcodeFilename, const uint16_t addr)
 
 void SaveSlot(const uint8_t slot)
 {
+    if (!DirectoryExists("saves"))
+    {
+        MakeDirectory("saves");
+    }
+    
     char nameBuffer[14];
 
     // String format with 0x dropped.
@@ -501,6 +506,11 @@ void SaveSlot(const uint8_t slot)
 
 void LoadSlot(const uint8_t slot)
 {
+    if (!DirectoryExists("saves"))
+    {
+        MakeDirectory("saves");
+    }
+
     char nameBuffer[14];
 
     // String format with 0x dropped.

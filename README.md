@@ -51,9 +51,9 @@ YOU MUST NAME YOUR ASSET FILES IN HEX.
 - [x] Crunched Loading
 - [x] Char I/O 
 - [x] Char Temp Swap
-- [ ] Save I/O
-- [ ] Fastloading Saves
-- [ ] Fastsaving Saves
+- [x] Save I/O
+- [x] Fastloading Saves
+- [x] Fastsaving Saves
 - [ ] Playing SID
 - [ ] Screen splitting
 - [ ] REU
