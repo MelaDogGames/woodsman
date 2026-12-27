@@ -41,7 +41,7 @@ static const uint16_t currentScreenBackStart = 0x0400U;
 static bool shouldClose = false;
 
 // Because this is global, it couldn't possibly cause stack overflow issues allocating on Playdate nor RPi Pico 2.
-static uint8_t saveRam[768] = {0};
+static uint8_t saveRam[512] = {0};
 
 // Because this is global, it couldn't possibly cause stack overflow issues allocating on Playdate nor RPi Pico 2.
 static uint8_t sidRam[12288] = {0};
@@ -334,7 +334,7 @@ void SetMulticolors(const uint8_t backgroundColor, const uint8_t charColor1, con
     currentSpMc1 = spriteColor2;
 }
 
-void EnableSprites(const uint8_t enableMask)
+void SetSpritesEnabled(const uint8_t enableMask)
 {
     for (int i = 0; i < 8; i++)
     {
@@ -492,11 +492,11 @@ void SaveSlot(const uint8_t slot)
     char nameBuffer[14];
 
     // String format with 0x dropped.
-    snprintf(nameBuffer, sizeof(nameBuffer), "assets/%02X.prg", slot);
+    snprintf(nameBuffer, sizeof(nameBuffer), "saves/%02X.bin", slot);
 
     const char* hexFileName = nameBuffer;
 
-    SaveFileData(hexFileName, saveRam, 768);
+    SaveFileData(hexFileName, saveRam, 512);
 }
 
 void LoadSlot(const uint8_t slot)
@@ -504,7 +504,7 @@ void LoadSlot(const uint8_t slot)
     char nameBuffer[14];
 
     // String format with 0x dropped.
-    snprintf(nameBuffer, sizeof(nameBuffer), "assets/%02X.prg", slot);
+    snprintf(nameBuffer, sizeof(nameBuffer), "saves/%02X.bin", slot);
 
     const char* hexFileName = nameBuffer;
 
@@ -514,9 +514,9 @@ void LoadSlot(const uint8_t slot)
 
     if (outData != NULL)
     {
-        if (dataSize >= 768)
+        if (dataSize >= 512)
         {
-            memcpy(outData, saveRam, 768);
+            memcpy(outData, saveRam, 512);
         }
         else
         {
@@ -526,6 +526,16 @@ void LoadSlot(const uint8_t slot)
 
         UnloadFileData(outData);
     }
+}
+
+void WriteSaveMemory(const uint8_t data, const uint16_t index)
+{
+    saveRam[index] = data;
+}
+
+uint8_t ReadSaveMemory(const uint16_t index)
+{
+    return saveRam[index];
 }
 
 void SetChar(const uint8_t newChar, const uint8_t x, const uint8_t y)

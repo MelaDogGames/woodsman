@@ -19,6 +19,7 @@
 #define COLOR_BACK (0xb000U)
 #define CHAR_MENU (0x4800U)
 #define CHAR_LEVEL (0x5000U)
+#define SAVE_START (0x0400U)
 
 // Some static const arrays need to stay out of zero page, otherwise register spilling becomes too common after LTO.
 #define NO_ZP_RODATA __attribute__((section(".rodata.nozp")))
@@ -78,7 +79,7 @@ NO_ZP_RODATA static const uint8_t colBackRowHi[25]   = ROW_HI_TABLE(COLOR_BACK);
 
 static bool shouldExit = false;
 static uint16_t rng_state = 0xace1U; // Fallback non-zero seed.
-
+static uint8_t currentStick = 0xffU;
 
 
 /*----------------------------------------------------------
@@ -158,9 +159,14 @@ bool ShouldC64Exit(void)
     return shouldExit;
 }
 
-void EnableSprites(const uint8_t enableMask)
+void SetSpritesEnabled(const uint8_t enableMask)
 {
     VIC.spr_ena = enableMask;
+}
+
+uint8_t GetSpritesEnabled(void)
+{
+    return VIC.spr_ena;
 }
 
 void UpdateSprite(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color)
@@ -196,8 +202,9 @@ void RequestC64Exit(void)
 
 bool GetStickDown(const C64StickCode stickCode)
 {
-    // Set back to input.
+    // Both ports as inputs so neither side drives the keyboard matrix
     CIA1.ddra = 0x00;
+    CIA1.ddrb = 0x00;
 
     // Buttons are active LOW, not high.
     // Control Port 2 is on PRA, not PRB.
@@ -220,8 +227,9 @@ bool GetC64KeyDown(const C64KeyCode keyCode)
     // Row bit reads LOW (0) if the switch is closed
     pressed = !(CIA1.prb & row_mask);
 
-    // Restore Port A high to avoid phantom reads / joystick interference
+    // Release Port A back to passive high-impedance inputs so joystick reads aren't affected
     CIA1.pra = 0xFF;
+    CIA1.ddra = 0x00;
 
     return pressed;
 }
@@ -229,6 +237,9 @@ bool GetC64KeyDown(const C64KeyCode keyCode)
 // NOTE: This is the reason hexcodeFilename cannot be const.  asm volatile in llvm-mos cannot accept it as an lvalue into +a.
 void LoadAsset(uint8_t hexcodeFilename, const uint16_t addr)
 {
+    uint8_t previousSpriteEnable = GetSpritesEnabled();
+    SetSpritesEnabled(0x00U);
+
     uint8_t destLo = (uint8_t)addr;
     uint8_t destHi = (uint8_t)(addr >> 8);
 
@@ -242,16 +253,18 @@ void LoadAsset(uint8_t hexcodeFilename, const uint16_t addr)
         : "c", "v", "memory"
     );
 
-    // Just in case of fallback...
-    POKE(CPU_PORT, KERNAL_BASIC_OFF);
+    SetSpritesEnabled(previousSpriteEnable);
 }
 
 void LoadSlot(const uint8_t slot)
 {
+    uint8_t previousSpriteEnable = GetSpritesEnabled();
+    SetSpritesEnabled(0x00U);
+
     uint8_t slotMasked = slot & 7;
     uint8_t finalSlot = 0xf8U + slotMasked;
 
-    // Save files always go between $0200 and $07ff
+    // Save files always go between $0400 and $07ff
     // The symbols get put into loader.h on compile time.
     asm volatile (
         "ldx #0x00\n\t"
@@ -264,37 +277,52 @@ void LoadSlot(const uint8_t slot)
         : "x", "y", "c", "v", "memory"
     );
 
-    // Just in case of fallback...
-    POKE(CPU_PORT, KERNAL_BASIC_OFF);
+    SetSpritesEnabled(previousSpriteEnable);
 }
 
 void SaveSlot(const uint8_t slot)
 {
+    uint8_t previousSpriteEnable = GetSpritesEnabled();
+    SetSpritesEnabled(0x00U);
+
     uint8_t slotMasked = slot & 7;
     uint8_t finalSlot = 0xf8U + slotMasked;
 
-    // We save 768 byte wide save files.  Reliably.
-    // Save files always go between $0200 and $07ff
+    // We save 512 byte wide save files.  Reliably.
+    // Save files always go between $0400 and $07ff
     // The symbols get put into loader.h on compile time.
     asm volatile (
         "ldx #0x00\n\t"
+        "ldy #0x04\n\t"
+        "stx %[srcLo]\n\t"
+        "sty %[srcHi]\n\t"
+        "ldx #0x00\n\t"
         "ldy #0x03\n\t"
-        "stx 0x06\n\t"
-        "sty 0x07\n\t"
-        "ldx #0xff\n\t"
-        "ldy #0x05\n\t"
-        "stx 0x08\n\t"
-        "stx 0x09\n\t"
+        "stx %[lenLo]\n\t"
+        "sty %[lenHi]\n\t"
         "clc\n\t"
         "cld\n\t"
         "jsr %[fn]"
         : "+a"(finalSlot)
-        : [fn] "i"(SaveFile)
+        : [fn] "i"(SaveFile),
+          [srcLo] "i"(zpSrcLo),
+          [srcHi] "i"(zpSrcHi),
+          [lenLo] "i"(zpBitsLo),
+          [lenHi] "i"(zpBitsHi)
         : "x", "y", "c", "v", "memory"
     );
 
-    // Just in case of fallback...
-    POKE(CPU_PORT, KERNAL_BASIC_OFF);
+    SetSpritesEnabled(previousSpriteEnable);
+}
+
+void WriteSaveMemory(const uint8_t data, const uint16_t index)
+{
+    POKE(index + SAVE_START, data);
+}
+
+uint8_t ReadSaveMemory(const uint16_t index)
+{
+    return PEEK(index + SAVE_START);
 }
 
 void SetChar(const uint8_t newChar, const uint8_t x, const uint8_t y)

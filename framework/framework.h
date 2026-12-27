@@ -48,9 +48,9 @@ typedef enum {
 typedef enum {
     C64_JOY_NONE = 0x00,
     C64_JOY_UP = 0x01,
-    C64_JOY_RIGHT = 0x02,
-    C64_JOY_DOWN = 0x04,
-    C64_JOY_LEFT = 0x08,
+    C64_JOY_DOWN = 0x02,
+    C64_JOY_LEFT = 0x04,
+    C64_JOY_RIGHT = 0x08,
     C64_JOY_FIRE = 0x10
 } C64StickCode;
 
@@ -66,16 +66,28 @@ void StopSIDSound(void);
 /*
 * Load a crunched file straight into C64 memory.  ONLY ASSETS.
 * The Raylib side of the wrapper will ASSUME ADDRESS BETWEEN $4000 AND $AFFF (VIC AND SID MEMORY)
+* WARNING: SPRITES WILL BE DISABLED UNTIL DONE!
 */
 void LoadAsset(uint8_t hexcodeFilename, const uint16_t addr);
-// Load a SAVE FILE straight into C64 memory.  YOU HAVE FILENAMES $f8 TO $ff AVAILABLE
+
+
+/*
+* Load a SAVE FILE straight into C64 memory. 
+* WARNING: SPRITES WILL BE DISABLED UNTIL DONE!
+* YOU HAVE FILENAMES $f8 TO $ff AVAILABLE.
+*/  
 void LoadSlot(const uint8_t slot);
 /*
 * Save a SAVE FILE straight from C64 memory.  
 * WARNING: on C64, Covert Bitops Loader requires the file already exist at the same size! 
+* WARNING: SPRITES WILL BE DISABLED UNTIL DONE!
 * YOU HAVE FILENAMES $f8 TO $ff AVAILABLE
 */
 void SaveSlot(const uint8_t slot);
+// Change a byte in the save area.  Starts at 0, up to 767.
+void WriteSaveMemory(const uint8_t data, const uint16_t index);
+// Get a byte in the save area.  Starts at 0, up to 767
+uint8_t ReadSaveMemory(const uint16_t index);
 
 // Sets where on the screen it will change between char roms.  On C64 this is IRQ, on Raylib this forces the raster emulator to understand where to draw the next rectangle.
 void SetScreenSplit(const uint16_t line);
@@ -96,7 +108,9 @@ void Render(void);
 */
 void UpdateSprite(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color);
 // Sets specifically the VIC Sprite Enable register, which only supports up to 8 slots.  That includes Raylib's emulated sprites.
-void EnableSprites(const uint8_t enableMask);
+void SetSpritesEnabled(const uint8_t enableMask);
+// Used to restore the state after a load or save.
+uint8_t GetSpritesEnabled(void);
 
 // Simple.  For rendering only.  Combined with background because most of the time, you're going to update all of them to change day/night cycles or seasons.
 void SetMulticolors(const uint8_t backgroundColor, const uint8_t charColor1, const uint8_t charColor2, const uint8_t spriteColor1, const uint8_t spriteColor2);

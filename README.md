@@ -55,6 +55,7 @@ YOU MUST NAME YOUR ASSET FILES IN HEX.
 - [ ] Fastloading Saves
 - [ ] Fastsaving Saves
 - [ ] Playing SID
+- [ ] Screen splitting
 - [ ] REU
 - [ ] Sprite Multiplexing
 - [ ] Hi-Res
@@ -69,7 +70,7 @@ YOU MUST NAME YOUR ASSET FILES IN HEX.
 
 # C64 Memory Map
 - $0000 - $01FF system mem. 
-- $0200 - $07FF save file area. 
+- $0400 - $07FF save file area (512B)
 - $0800 - $3FFF game code (14K LIMIT, INCLUDES HEAP) 
 - $4000 - $47FF screen front and back buffer (playfield and “background swap space”) 
 - $4800 - $4FFF menu char mem 

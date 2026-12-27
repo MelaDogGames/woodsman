@@ -17,9 +17,10 @@ typedef struct
     uint8_t c[8];
 } Sprites;
 
+// Sprites stay in bounds between (24, 50) and (320, 229)
 Sprites sprites = {
-    .x = { 0, 32, 64, 96, 120, 152, 184, 216 },
-    .y = { 0, 32, 64, 96, 120, 152, 184, 216 },
+    .x = { 24, 48, 72, 96, 120, 144, 168, 192 },
+    .y = { 50, 75, 100, 125, 150, 175, 200, 225 },
     .xd = { 0, 0, 0, 0, 0, 0, 0, 0 },
     .yd = { 0, 0, 0, 0, 0, 0, 0, 0 },
     .p = { 0xf0U, 0xf1U, 0xf2U, 0xf3U, 0xf4U, 0xf5U, 0xf6U, 0xf7U  },
@@ -47,16 +48,51 @@ void BounceMark(void)
         sprites.y[i] += sprites.yd[i];
 
         // On PAL the screen is 384 x 272.
-        if ((sprites.x[i] <= 0) || (sprites.x[i] >= 383))
+        if ((sprites.x[i] <= 24) || (sprites.x[i] >= 320))
         {
             sprites.xd[i] = -sprites.xd[i];
         }
-        if ((sprites.y[i] <= 0) || (sprites.y[i] >= 254))
+        if ((sprites.y[i] <= 50) || (sprites.y[i] >= 229))
         {
             sprites.yd[i] = -sprites.yd[i];
         }
 
         UpdateSprite(i, sprites.p[i], sprites.x[i], sprites.y[i], sprites.c[i]);
+    }
+}
+
+void SaveSprites()
+{
+    for (uint8_t s = 0; s < 8; s++)
+    {
+        // When writing manually like this, it must be in the same order as load.
+        uint8_t lo = (uint8_t)(sprites.x[s] & 0xFFu);
+        uint8_t hi = (uint8_t)((sprites.x[s] >> 8) & 0xFFu);
+        WriteSaveMemory(lo, s);
+        WriteSaveMemory(hi, s + 8);
+        WriteSaveMemory(sprites.y[s], s + 16);
+        // We also need their motion otherwise collision will glitch.
+        WriteSaveMemory((uint8_t)sprites.xd[s], s + 24);
+        WriteSaveMemory((uint8_t)sprites.yd[s], s + 32);
+    }
+
+    SaveSlot(0);
+}
+
+void LoadSprites()
+{
+    LoadSlot(0);
+
+    for (uint8_t s = 0; s < 8; s++)
+    {
+        // When reading back manually like this, it must be in the same order as save.
+        uint8_t lo = ReadSaveMemory(s);
+        uint16_t hi = ((uint16_t)(ReadSaveMemory(s + 8)) << 8);
+        sprites.x[s] = hi | lo;
+        sprites.y[s] = ReadSaveMemory(s + 16);
+        // We also need their motion otherwise collision will glitch.
+        sprites.xd[s] = (int8_t)ReadSaveMemory(s + 24);
+        sprites.yd[s] = (int8_t)ReadSaveMemory(s + 32);
     }
 }
 
@@ -79,12 +115,15 @@ int main(void)
         }
     }
 
-    EnableSprites(0xffU);
-
     SetBorderColor(C64_LIGHTBLUE);
     SetMulticolors(C64_BLACK, C64_GRAY2, C64_GRAY3, C64_RED, C64_GREEN);
 
     RandomizeSpriteSpeeds();
+
+    // Get ready to save sprite positions.
+    SaveSprites();
+
+    SetSpritesEnabled(0xffU);
 
     while (!ShouldC64Exit())
     {
@@ -103,6 +142,16 @@ int main(void)
                     RestoreChar(x, y);
                 }
             }
+        }
+
+        if (GetStickDown(C64_JOY_UP))
+        {
+            LoadSprites();
+        }
+
+        if (GetStickDown(C64_JOY_DOWN))
+        {
+            SaveSprites();
         }
 
         if (GetStickDown(C64_JOY_FIRE))

@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.16)
 include(ExternalProject)
 
+# Putting intermediate stage files such as 10.prg, f8.prg, game.prg etc, into a separate directory.
+set(STAGE_DIR "${CMAKE_CURRENT_BINARY_DIR}/stage")
+file(MAKE_DIRECTORY "${STAGE_DIR}")
+
 #set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 
 project(c64_project LANGUAGES C)
@@ -32,13 +36,13 @@ function(add_dasm_target TARGET_NAME SOURCE_FILE OUTPUT_FILE)
         set(ARG_FORMAT 1)
     endif()
 
-    set(OUT_PATH "${CMAKE_CURRENT_BINARY_DIR}/${OUTPUT_FILE}")
+    set(OUT_PATH "${STAGE_DIR}/${OUTPUT_FILE}")
     set(SYM_PATH "${OUT_PATH}.sym")
     
     # Automatically name the header after OUTPUT_FILE (e.g., loader.prg -> loader.h)
     get_filename_component(BASE_NAME "${OUTPUT_FILE}" NAME_WE)
-    set(HDR_PATH "${CMAKE_CURRENT_BINARY_DIR}/${BASE_NAME}.h")
-    set(SCRIPT_PATH "${CMAKE_CURRENT_BINARY_DIR}/${TARGET_NAME}_gen_hdr.cmake")
+    set(HDR_PATH "${STAGE_DIR}/${BASE_NAME}.h")
+    set(SCRIPT_PATH "${STAGE_DIR}/${TARGET_NAME}_gen_hdr.cmake")
 
     # Build-time script to convert DASM symbols into C #defines
     file(WRITE "${SCRIPT_PATH}" "
@@ -105,13 +109,13 @@ set(GAME_SRC
 set(GAME_INC_DIRS
     "${CMAKE_CURRENT_SOURCE_DIR}/game"
     "${CMAKE_CURRENT_SOURCE_DIR}/framework"
-    "${CMAKE_CURRENT_BINARY_DIR}"
+    "${STAGE_DIR}"
 )
 set(GAME_INC_FLAGS ${GAME_INC_DIRS})
 list(TRANSFORM GAME_INC_FLAGS PREPEND -I)
 
-set(GAME_RAW_PRG "${CMAKE_CURRENT_BINARY_DIR}/game.prg")
-set(GAME_02_PRG  "${CMAKE_CURRENT_BINARY_DIR}/02.prg")
+set(GAME_RAW_PRG "${STAGE_DIR}/game.prg")
+set(GAME_02_PRG  "${STAGE_DIR}/02.prg")
 
 # Compile game/main.c with llvm-mos 
 # Capping C stack at $BFFF below the $C000 loader
@@ -127,7 +131,10 @@ add_custom_command(
             -T "${CMAKE_SOURCE_DIR}/game/link.ld"
             ${GAME_SRC}
             -o "${GAME_RAW_PRG}"
-    DEPENDS "${GAME_SRC}" "${CMAKE_SOURCE_DIR}/game/link.ld"
+    DEPENDS ${GAME_SRC}
+            "${CMAKE_SOURCE_DIR}/game/link.ld"
+            "${STAGE_DIR}/loader.h"             # Generated at compile time by exporting assembly symbols.  Needs to wait.
+            "${STAGE_DIR}/main.h"
     COMMENT "Compiling game/ with llvm-mos"
     VERBATIM
 )
@@ -159,7 +166,7 @@ foreach(ASSET_IN IN LISTS RAW_ASSETS)
     string(TOLOWER "${ASSET_NAME}" C64_FILE_NAME)
 
     # Output crunched file with .prg extension
-    set(ASSET_OUT "${CMAKE_CURRENT_BINARY_DIR}/${C64_FILE_NAME}.prg")
+    set(ASSET_OUT "${STAGE_DIR}/${C64_FILE_NAME}.prg")
 
     add_custom_command(
         OUTPUT "${ASSET_OUT}"
@@ -172,9 +179,10 @@ foreach(ASSET_IN IN LISTS RAW_ASSETS)
     list(APPEND CRUNCHED_ASSETS "${ASSET_OUT}")
 
     # Add -write <host_file.prg> <d64_name.prg> to c1541 argument list
-    list(APPEND C1541_ASSET_ARGS -write "${ASSET_OUT}" "${C64_FILE_NAME}.prg")
+    list(APPEND C1541_ASSET_ARGS -write "${ASSET_OUT}" "${C64_FILE_NAME}")
 
     # Uncrunched .bin copy command for raylib build (e.g., "assets/03.sid" -> "assets/03.bin")
+    # Note that raylib doesn't need preexisting save files, it can generate them at runtime into its saves/ folder.
     list(APPEND RAYLIB_COPY_ASSET_CMDS
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${ASSET_IN}"
@@ -195,22 +203,29 @@ set(C64_OUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/out_c64")
 file(MAKE_DIRECTORY "${C64_OUT_DIR}")
 
 # Input PRGs built by earlier targets (update if build_loader / game targets also output into C64_OUT_DIR)
-set(LOADER_PRG         "${CMAKE_CURRENT_BINARY_DIR}/loader.prg")
-set(MAIN_PRG           "${CMAKE_CURRENT_BINARY_DIR}/main.prg")
+set(LOADER_PRG         "${STAGE_DIR}/loader.prg")
+set(MAIN_PRG           "${STAGE_DIR}/main.prg")
 
 # Final D64 & distribution artifacts in c64_out
 set(DISK_IMAGE         "${C64_OUT_DIR}/woodsman.d64")
+set(LOADER_LICENSE_SRC "${CMAKE_CURRENT_SOURCE_DIR}/c64loader/README.md")
+set(LICENSE_SRC        "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE.md")
 set(LOADER_LICENSE_DST "${C64_OUT_DIR}/LICENSE-c64loader.txt")
 set(LICENSE_DST        "${C64_OUT_DIR}/LICENSE.txt")
 
 # Intermediate build files (keep in build root or move to C64_OUT_DIR if you want everything together)
-set(LOADER_01          "${CMAKE_CURRENT_BINARY_DIR}/01.prg")
-set(LOADER_LICENSE_SRC "${CMAKE_CURRENT_SOURCE_DIR}/c64loader/README.md")
-set(LOADER_LICENSE_BAS "${CMAKE_CURRENT_BINARY_DIR}/loadlicense.bas")
-set(LOADER_LICENSE_PRG "${CMAKE_CURRENT_BINARY_DIR}/loadlicense.prg")
-set(LICENSE_SRC        "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
-set(LICENSE_BAS        "${CMAKE_CURRENT_BINARY_DIR}/license.bas")
-set(LICENSE_PRG        "${CMAKE_CURRENT_BINARY_DIR}/license.prg")
+set(LOADER_LICENSE_BAS "${STAGE_DIR}/loadlicense.bas")
+set(LOADER_LICENSE_PRG "${STAGE_DIR}/loadlicense.prg")
+set(LICENSE_BAS        "${STAGE_DIR}/license.bas")
+set(LICENSE_PRG        "${STAGE_DIR}/license.prg")
+set(LOADER_01          "${STAGE_DIR}/01.prg")
+
+# Build the -write arguments for save slots f8..ff
+set(SAVE_DUMMY_BIN "${CMAKE_CURRENT_SOURCE_DIR}/assets/savedummy.bin")
+set(C1541_SAVE_ARGS "")
+foreach(SLOT IN ITEMS f8 f9 fa fb fc fd fe ff)
+    list(APPEND C1541_SAVE_ARGS -write "${SAVE_DUMMY_BIN}" "${SLOT}")
+endforeach()
 
 add_custom_command(
     OUTPUT "${DISK_IMAGE}" "${LOADER_LICENSE_DST}" "${LICENSE_DST}"
@@ -234,17 +249,21 @@ add_custom_command(
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/to_petscii.cmake"
     # Tokenize BASIC listing into a real C64 PRG using VICE's petcat
     COMMAND "${PETCAT_EXE}" -w2 -o "${LICENSE_PRG}" -- "${LICENSE_BAS}"
-    # Format D64: write main (topmost), 01, and license (PRG)
+    # Format D64: write main (topmost), 01, license, and save slots
     COMMAND "${C1541_EXE}"
             -format "woodsman,01" d64 "${DISK_IMAGE}"
             -write "${MAIN_PRG}" "main"
-            -write "${LOADER_01}" "01"
-            -write "${GAME_02_PRG}" "02"
             -write "${LOADER_LICENSE_PRG}" "loadlicense"
             -write "${LICENSE_PRG}" "license"
+            -write "${LOADER_01}" "01"
+            -write "${GAME_02_PRG}" "02"
             ${C1541_ASSET_ARGS}
-    DEPENDS "${LOADER_PRG}" "${MAIN_PRG}" "${GAME_02_PRG}" "${LOADER_LICENSE_SRC}" "${LICENSE_SRC}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/to_petscii.cmake" ${CRUNCHED_ASSETS}
-    COMMENT "Creating ${DISK_IMAGE} with runnable BASIC license PRGs"
+            ${C1541_SAVE_ARGS}
+    DEPENDS "${LOADER_PRG}" "${MAIN_PRG}" "${GAME_02_PRG}"
+            "${LOADER_LICENSE_SRC}" "${LICENSE_SRC}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/cmake/to_petscii.cmake"
+            ${CRUNCHED_ASSETS}
+    COMMENT "Creating ${DISK_IMAGE} with runnable BASIC license PRGs and save slots"
     VERBATIM
 )
 
@@ -310,6 +329,8 @@ set_target_properties(c64_project PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/out_raylib"
 )
 
+set(RAYLIB_LICENSE_SRC "${CMAKE_CURRENT_SOURCE_DIR}/raylib/LICENSE")
+
 # Copy shaders and raw .bin assets next to the built raylib executable
 add_custom_command(TARGET c64_project POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -318,6 +339,14 @@ add_custom_command(TARGET c64_project POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory
         "$<TARGET_FILE_DIR:c64_project>/assets"
     ${RAYLIB_COPY_ASSET_CMDS}
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+        "$<TARGET_FILE_DIR:c64_project>/licenses"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${LICENSE_SRC}"
+        "$<TARGET_FILE_DIR:c64_project>/licenses/LICENSE.md"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${RAYLIB_LICENSE_SRC}"
+        "$<TARGET_FILE_DIR:c64_project>/licenses/RAYLIB_LICENSE.md"
     COMMENT "Copying shaders and raw .bin assets to executable output directory"
     VERBATIM
 )
