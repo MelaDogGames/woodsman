@@ -58,7 +58,6 @@ otherwise it will overlap memory outside of $5800-$7FFF
 - [x] Fastsaving Saves
 - [x] Screen splitting
 - [x] Toggle VIC
-- [ ] Clear Screen
 - [ ] SID PRG Music
 
 - ## Shared Library Features
