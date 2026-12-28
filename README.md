@@ -61,7 +61,7 @@ You MUST implement an OnStart, OnUpdate, OnInput, OnPostDraw
 - [x] Fastsaving Saves
 - [x] Screen splitting
 - [x] Toggle VIC
-- [ ] Engine callbacks
+- [x] Engine callbacks
 - [ ] SID PRG Music
 
 - ## Shared Library Features
