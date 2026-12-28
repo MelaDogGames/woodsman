@@ -45,7 +45,9 @@ Save files are named F8 to FF, do not use those for your asset names.
 All asset files that will be put onto the disk must be named in hex.
 When exporting your sprite sheet make sure to only export indexes 96-255, 
 otherwise it will overlap memory outside of $5800-$7FFF
-You MUST implement an OnStart, OnUpdate, OnInput, OnPostDraw
+You MUST implement an OnStart, OnUpdate, OnPostDraw, OnCleanup
+This engine was designed for a relaxing, single screen experience,
+and thus is not a platforming or shooter engine that needs the scrolling.
 
 ## Cross Platform Wrapper Features
 - [x] Input
@@ -62,15 +64,19 @@ You MUST implement an OnStart, OnUpdate, OnInput, OnPostDraw
 - [x] Screen splitting
 - [x] Toggle VIC
 - [x] Engine callbacks
-- [ ] SID PRG Music
 - [ ] Text Parsing
+- [ ] SID PRG Music
 
 - ## Shared Library Features
-- [ ] Char Image Put
+- [ ] Char Image I/O
 - [ ] AABB Collision
 - [ ] Task Pool
+- [ ] Smooth Sprite Motion
+- [ ] Scenes
 
 ## (Not planned)
+- [ ] True Double Buffering
+- [ ] Hardware Scrolling
 - [ ] REU
 - [ ] SID Voice #3 SFX Packing
 - [ ] Sprite Multiplexing

@@ -15,6 +15,7 @@
 #define SCREEN_SPRITE_START   0x03f8U
 #define VIC_CHAR_TOP_LINE     51
 #define VIC_CHAR_BOTTOM_LINE  250
+// WARNING: Use VIC_CHAR_BOTTOM_LINE if you're trying to fill the entire screen with Playfield instead, or it will deadlock!
 #define VIC_CHAR_END_FRAME_LINE 251
 
 #define C64_BLACK             0x00
@@ -180,7 +181,7 @@ void OnUpdate(void);
 * WARNING: This will NOT FIRE WHILST LOADING/SAVING files!
 */
 void OnPostRender(void);
-// REQUIRED IN MAIN_C, happens just after the while loop finally exits.
+// REQUIRED IN MAIN_C, happens just after the while loop finally exits.  Useful for final file saves.
 void OnCleanup(void);
 
 #endif // FRAMEWORK_H

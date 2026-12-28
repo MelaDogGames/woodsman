@@ -92,7 +92,7 @@ static volatile bool shouldExit = false;
 static volatile bool nextFrame = false;
 static uint16_t rngState = 0xace1U; // Fallback non-zero seed.
 static uint8_t currentStick = 0xffU; // Just optimizes out uneccessary rechecks per frame.
-static uint16_t splitLine = 251;    // By default, don't split.
+static uint16_t splitLine = VIC_CHAR_BOTTOM_LINE;    // By default, don't split.
 
 
 
@@ -125,8 +125,7 @@ void IRQSplitScreen(void) {
         // This puts the playfield above the menu next time we start the top of the frame.
         VIC.addr = VIC_CURRENTCHAR_PLAYFIELD;
 
-        // Give time to store away registers.
-        SetVICIRQLine(splitLine - 1);
+        SetVICIRQLine(splitLine);
 
         nextFrame = true;
     }
@@ -208,6 +207,13 @@ int main()
         // CALLBACK
         OnUpdate();
 
+        // Do not allow rendering to start late, it must only happen at the very end of a frame!
+        // So if update completed late, skip the frame it bled into.
+        if (nextFrame)
+        {
+            // Force acknowledge to skip.
+            nextFrame = false;
+        }
         // Nothing to do whilst waiting for the frame to end.
         // Unlike raylib we wait until here because we don't want to start updating graphics mid-raster and causing tearing.
         while (!nextFrame) {};
@@ -227,14 +233,25 @@ int main()
         OnPostRender();
     }
 
+    SEI();
+
+    // Let BASIC reenable it after warm restart.
+    SetVICCharsEnabled(false);
+    SetSpritesEnabled(0x00U);
+
     // CALLBACK
     OnCleanup();
 
     POKE(CPU_PORT, KERNAL_BASIC_ON);
     CLI();
 
+    // Clear BASIC's screen so it doesn't flash garbage.
+    memset((uint8_t*)0x0400U, 0, 1024);
+
     // Now go KERNAL RESET.
     __asm__ volatile ("jmp $fce2");
+
+    // NOTE: no return 0, because we never get there.
 }
 
 void ClearScreen(void)
@@ -258,7 +275,7 @@ void SetVICCharsEnabled(bool on)
 void SetScreenSplit(uint8_t line)
 {
     // Give time for register saving.
-    SetVICIRQLine(line - 1);
+    splitLine = line - 1;
 }
 
 void SetBorderColor(const uint8_t borderColor)

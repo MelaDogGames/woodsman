@@ -82,6 +82,7 @@ static int currentSpMc0 = C64_PURPLE;
 static int currentSpMc1 = C64_BLACK;
 
 static SpriteRenderRegister spriteRenderRegisters[8] = {
+    // Wake up all sprites immediately, as main() does on the C64 side.
     { .enabled = true, .x = 0, .y = 0, .color = C64_WHITE,     .expandX = false, .expandY = false }, // Sprite 0
     { .enabled = true, .x = 0, .y = 0, .color = C64_RED,       .expandX = false, .expandY = false }, // Sprite 1
     { .enabled = true, .x = 0, .y = 0, .color = C64_CYAN,      .expandX = false, .expandY = false }, // Sprite 2
@@ -367,8 +368,14 @@ int main(void)
     // CALLBACK
     OnCleanup();
 
+    // Don't need to disable sprites or anything, we're already closing the window.
     UnloadTexture(vicBankAsTexture);
     UnloadRenderTexture(renderTexture);
+
+    // Force Raylib to hand back desktop resolution if we were in fullscreen.
+    CloseWindow();
+
+    return 0;
 }
 
 void ClearScreen(void)

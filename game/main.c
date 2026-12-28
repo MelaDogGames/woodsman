@@ -135,6 +135,9 @@ void UpdateAllSprites(void)
 
 void OnStart(void)
 {
+    // Force the raster split to start in the middle.
+    SetScreenSplit(currentSplitLine);
+
     // Load the menu char rom 10.chr.
     LoadAsset(0x10U, MENU_CHAR);
     // Load the split char rom 11.chr.
@@ -162,9 +165,7 @@ void OnStart(void)
 
 void OnCleanup(void)
 {
-    // Let BASIC reenable it after warm restart.
-    SetVICCharsEnabled(false);
-    SetSpritesEnabled(0x00U);
+    // Don't need to do anything in here.
 }
 
 void OnPostRender(void)
