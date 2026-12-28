@@ -427,14 +427,14 @@ void SaveSlot(const uint8_t slot)
     SetSpritesEnabled(previousSpriteEnable);
 }
 
-void WriteSaveMemory(const uint8_t data, const uint16_t index)
+void WriteSaveMemory(uint8_t* dataIn, const size_t length, const uint16_t startIndex)
 {
-    POKE(index + SAVE_START, data);
+    memcpy((uint8_t*)(SAVE_START + startIndex), dataIn, length);
 }
 
-uint8_t ReadSaveMemory(const uint16_t index)
+void ReadSaveMemory(uint8_t* dataOut, const size_t length, const uint16_t startIndex)
 {
-    return PEEK(index + SAVE_START);
+    memcpy(dataOut, (uint8_t*)(SAVE_START + startIndex), length);
 }
 
 void SetChar(const uint8_t newChar, const uint8_t x, const uint8_t y)

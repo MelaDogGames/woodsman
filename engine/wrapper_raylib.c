@@ -596,14 +596,14 @@ void LoadSlot(const uint8_t slot)
     }
 }
 
-void WriteSaveMemory(const uint8_t data, const uint16_t index)
+void WriteSaveMemory(uint8_t* dataIn, const size_t length, const uint16_t startIndex)
 {
-    saveRam[index] = data;
+    memcpy(&saveRam[startIndex], dataIn, length);
 }
 
-uint8_t ReadSaveMemory(const uint16_t index)
+void ReadSaveMemory(uint8_t* dataOut, const size_t length, const uint16_t startIndex)
 {
-    return saveRam[index];
+    memcpy(dataOut, &saveRam[startIndex], length);
 }
 
 void SetChar(const uint8_t newChar, const uint8_t x, const uint8_t y)

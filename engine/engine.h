@@ -8,6 +8,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 #define MENU_CHAR             0x4800U
 #define PLAYFIELD_CHAR        0x5000U
@@ -90,10 +91,10 @@ void LoadSlot(const uint8_t slot);
 * YOU HAVE FILENAMES $f8 TO $ff AVAILABLE
 */
 void SaveSlot(const uint8_t slot);
-// Change a byte in the save area.  Starts at 0, up to 511.
-void WriteSaveMemory(const uint8_t data, const uint16_t index);
-// Get a byte in the save area.  Starts at 0, up to 511
-uint8_t ReadSaveMemory(const uint16_t index);
+// Put a struct or array into the save area.  Starts at 0, up to 511.
+void WriteSaveMemory(uint8_t* dataIn, const size_t length, const uint16_t startIndex);
+// Get a struct or array from the save area.  Starts at 0, up to 511
+void ReadSaveMemory(uint8_t* dataOut, const size_t length, const uint16_t startIndex);
 
 /*
 * Sets where on the screen it will change between char roms.  

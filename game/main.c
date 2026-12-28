@@ -78,14 +78,11 @@ void SaveSprites()
     for (uint8_t s = 0; s < 8; s++)
     {
         // When writing manually like this, it must be in the same order as load.
-        uint8_t lo = (uint8_t)(sprites.x[s] & 0xFFu);
-        uint8_t hi = (uint8_t)((sprites.x[s] >> 8) & 0xFFu);
-        WriteSaveMemory(lo, s);
-        WriteSaveMemory(hi, s + 8);
-        WriteSaveMemory(sprites.y[s], s + 16);
-        // We also need their motion otherwise collision will glitch.
-        WriteSaveMemory((uint8_t)sprites.xd[s], s + 24);
-        WriteSaveMemory((uint8_t)sprites.yd[s], s + 32);
+        // We don't need to save colour or pointer updates.
+        WriteSaveMemory((uint8_t*)sprites.x, sizeof(sprites.x), 0);
+        WriteSaveMemory(sprites.y, sizeof(sprites.y), sizeof(sprites.x));
+        WriteSaveMemory((uint8_t*)sprites.xd, sizeof(sprites.xd), sizeof(sprites.x) + sizeof(sprites.y));
+        WriteSaveMemory((uint8_t*)sprites.yd, sizeof(sprites.yd), sizeof(sprites.x) + sizeof(sprites.y) + sizeof(sprites.xd));
     }
 
     SaveSlot(0);
@@ -98,13 +95,12 @@ void LoadSprites()
     for (uint8_t s = 0; s < 8; s++)
     {
         // When reading back manually like this, it must be in the same order as save.
-        uint8_t lo = ReadSaveMemory(s);
-        uint16_t hi = ((uint16_t)(ReadSaveMemory(s + 8)) << 8);
-        sprites.x[s] = hi | lo;
-        sprites.y[s] = ReadSaveMemory(s + 16);
-        // We also need their motion otherwise collision will glitch.
-        sprites.xd[s] = (int8_t)ReadSaveMemory(s + 24);
-        sprites.yd[s] = (int8_t)ReadSaveMemory(s + 32);
+        // NOTE: usually, developers will just save entire structs.  Instead of ripping it apart like this.
+        // We demonstrate how to rip it apart with the indexes, just in case.
+        ReadSaveMemory((uint8_t*)sprites.x, sizeof(sprites.x), 0);
+        ReadSaveMemory(sprites.y, sizeof(sprites.y), sizeof(sprites.x));
+        ReadSaveMemory((uint8_t*)sprites.xd, sizeof(sprites.xd), sizeof(sprites.x) + sizeof(sprites.y));
+        ReadSaveMemory((uint8_t*)sprites.yd, sizeof(sprites.yd), sizeof(sprites.x) + sizeof(sprites.y) + sizeof(sprites.xd));
     }
 }
 

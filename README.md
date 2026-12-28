@@ -63,14 +63,13 @@ You MUST implement an OnStart, OnUpdate, OnInput, OnPostDraw
 - [x] Toggle VIC
 - [x] Engine callbacks
 - [ ] SID PRG Music
+- [ ] Text Parsing
 
 - ## Shared Library Features
-- [ ] AABB Collision
 - [ ] Char Image Put
-- [ ] Text Parsing
-- [ ] Save-file by Array/Struct
+- [ ] AABB Collision
 - [ ] Task Pool
-- [ ] Blank Transition
+
 
 ## (Not planned)
 - [ ] REU
