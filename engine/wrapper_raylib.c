@@ -82,14 +82,14 @@ static int currentSpMc0 = C64_PURPLE;
 static int currentSpMc1 = C64_BLACK;
 
 static SpriteRenderRegister spriteRenderRegisters[8] = {
-    { .enabled = false, .x = 0, .y = 0, .color = C64_WHITE,     .expandX = false, .expandY = false }, // Sprite 0
-    { .enabled = false, .x = 0, .y = 0, .color = C64_RED,       .expandX = false, .expandY = false }, // Sprite 1
-    { .enabled = false, .x = 0, .y = 0, .color = C64_CYAN,      .expandX = false, .expandY = false }, // Sprite 2
-    { .enabled = false, .x = 0, .y = 0, .color = C64_PURPLE,    .expandX = false, .expandY = false }, // Sprite 3
-    { .enabled = false, .x = 0, .y = 0, .color = C64_GREEN,     .expandX = false, .expandY = false }, // Sprite 4
-    { .enabled = false, .x = 0, .y = 0, .color = C64_BLUE,      .expandX = false, .expandY = false }, // Sprite 5
-    { .enabled = false, .x = 0, .y = 0, .color = C64_YELLOW,    .expandX = false, .expandY = false }, // Sprite 6
-    { .enabled = false, .x = 0, .y = 0, .color = C64_LIGHTBLUE, .expandX = false, .expandY = false }, // Sprite 7
+    { .enabled = true, .x = 0, .y = 0, .color = C64_WHITE,     .expandX = false, .expandY = false }, // Sprite 0
+    { .enabled = true, .x = 0, .y = 0, .color = C64_RED,       .expandX = false, .expandY = false }, // Sprite 1
+    { .enabled = true, .x = 0, .y = 0, .color = C64_CYAN,      .expandX = false, .expandY = false }, // Sprite 2
+    { .enabled = true, .x = 0, .y = 0, .color = C64_PURPLE,    .expandX = false, .expandY = false }, // Sprite 3
+    { .enabled = true, .x = 0, .y = 0, .color = C64_GREEN,     .expandX = false, .expandY = false }, // Sprite 4
+    { .enabled = true, .x = 0, .y = 0, .color = C64_BLUE,      .expandX = false, .expandY = false }, // Sprite 5
+    { .enabled = true, .x = 0, .y = 0, .color = C64_YELLOW,    .expandX = false, .expandY = false }, // Sprite 6
+    { .enabled = true, .x = 0, .y = 0, .color = C64_LIGHTBLUE, .expandX = false, .expandY = false }, // Sprite 7
 };
 
 
@@ -301,8 +301,16 @@ int main(void)
     // CALLBACK
     OnStart();
 
+    // Raylib doesn't need to turn on VIC chars nor sprites, because it doesn't draw anything at all until end of update.
+
     while (!(shouldClose || WindowShouldClose()))
     {
+        // TODO: Task pool needs to be ticked before Update so that enemy AI can react to stick changes the same frame.
+        // We always want new tasks to start next frame, not immediately.
+
+        // CALLBACK
+        OnUpdate();
+
         UpdateVICAtlas();
 
         BeginTextureMode(renderTexture);
@@ -354,14 +362,6 @@ int main(void)
 
         // CALLBACK
         OnPostRender();
-
-        // CALLBACK
-        OnInput();
-
-        // TODO: Task pool needs to be ticked before Update so that enemy AI can react to stick changes the same frame.
-
-        // CALLBACK
-        OnUpdate();
     }
 
     // CALLBACK

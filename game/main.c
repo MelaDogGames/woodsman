@@ -31,7 +31,7 @@ Sprites sprites = {
     .c = { C64_BLUE, C64_BLUE, C64_BLUE, C64_BLUE, C64_BLUE, C64_BLUE, C64_BLUE, C64_BLUE }
 };
 
-void RandomizeSpriteSpeeds()
+void RandomizeSpriteSpeeds(void)
 {
     for (uint8_t i = 0; i < 8; i++)
     {
@@ -43,37 +43,7 @@ void RandomizeSpriteSpeeds()
     }
 }
 
-// Inspired by Raylib's Bunnymark.
-void OnUpdate(void)
-{
-    for (uint8_t i = 0; i < 8; i++)
-    {
-        sprites.x[i] += sprites.xd[i];
-        sprites.y[i] += sprites.yd[i];
-
-        // On PAL the screen is 384 x 272.
-        if ((sprites.x[i] <= 24) || (sprites.x[i] >= 320))
-        {
-            sprites.xd[i] = -sprites.xd[i];
-        }
-        if ((sprites.y[i] <= 50) || (sprites.y[i] >= 229))
-        {
-            sprites.yd[i] = -sprites.yd[i];
-        }
-
-        UpdateSprite(i, sprites.p[i], sprites.x[i], sprites.y[i], sprites.c[i]);
-    }
-
-    currentSplitLine += currentSplitLineDelta;
-    // Only split in visible space.
-    if ((currentSplitLine == VIC_CHAR_BOTTOM_LINE) || (currentSplitLine == VIC_CHAR_TOP_LINE))
-    {
-        currentSplitLineDelta = -currentSplitLineDelta;
-    }
-    SetScreenSplit(currentSplitLine);
-}
-
-void SaveSprites()
+void SaveSprites(void)
 {
     for (uint8_t s = 0; s < 8; s++)
     {
@@ -88,7 +58,7 @@ void SaveSprites()
     SaveSlot(0);
 }
 
-void LoadSprites()
+void LoadSprites(void)
 {
     LoadSlot(0);
 
@@ -104,37 +74,8 @@ void LoadSprites()
     }
 }
 
-void OnStart(void)
-{
-    SetVICCharsEnabled(false);
-
-    // Load the menu char rom 10.chr.
-    LoadAsset(0x10U, MENU_CHAR);
-    // Load the split char rom 11.chr.
-    LoadAsset(0x11U, PLAYFIELD_CHAR);
-
-    for (uint8_t y = 0; y < 25; y++)
-    {
-        for (uint8_t x = 0; x < 40; x++)
-        {
-            SetChar(GetRandom8Bit(), x, y);
-            SetColor(C64_MCWHITE, x, y);
-        }
-    }
-
-    SetBorderColor(C64_LIGHTBLUE);
-    SetMulticolors(C64_BLACK, C64_GRAY2, C64_GRAY3, C64_RED, C64_GREEN);
-
-    RandomizeSpriteSpeeds();
-
-    // Get ready to save sprite positions.
-    SaveSprites();
-
-    SetVICCharsEnabled(true);
-    SetSpritesEnabled(0xffU);
-}
-
-void OnInput(void)
+// Inspired by Raylib's Bunnymark.
+void OnUpdate(void)
 {
     if (GetC64KeyDown(C64_KEY_SPACE))
     {
@@ -162,15 +103,80 @@ void OnInput(void)
     {
         RequestC64Exit();
     }
+
+    // You usually won't want to actually change the sprite rendering until later.
+    // So instead we just do the motion code in here.
+    for (uint8_t i = 0; i < 8; i++)
+    {
+        sprites.x[i] += sprites.xd[i];
+        sprites.y[i] += sprites.yd[i];
+
+        // On PAL the screen is 384 x 272.
+        if ((sprites.x[i] <= 24) || (sprites.x[i] >= 320))
+        {
+            sprites.xd[i] = -sprites.xd[i];
+        }
+        if ((sprites.y[i] <= 50) || (sprites.y[i] >= 229))
+        {
+            sprites.yd[i] = -sprites.yd[i];
+        }
+    }
+}
+
+// Specifically, to upload them to the VIC registers.
+void UpdateAllSprites(void)
+{
+    // Demonstrating that usually you don't want to update sprites until the very end of the frame.
+    for (uint8_t i = 0; i < 8; i++)
+    {
+        UpdateSprite(i, sprites.p[i], sprites.x[i], sprites.y[i], sprites.c[i]);
+    }
+}
+
+void OnStart(void)
+{
+    // Load the menu char rom 10.chr.
+    LoadAsset(0x10U, MENU_CHAR);
+    // Load the split char rom 11.chr.
+    LoadAsset(0x11U, PLAYFIELD_CHAR);
+
+    for (uint8_t y = 0; y < 25; y++)
+    {
+        for (uint8_t x = 0; x < 40; x++)
+        {
+            SetChar(GetRandom8Bit(), x, y);
+            SetColor(C64_MCWHITE, x, y);
+        }
+    }
+
+    SetBorderColor(C64_LIGHTBLUE);
+    SetMulticolors(C64_BLACK, C64_GRAY2, C64_GRAY3, C64_RED, C64_GREEN);
+
+    // NOTE: This can cause them to show up half visible mid frame, but that's much easier to deal with on the eyes.
+    RandomizeSpriteSpeeds();
+    UpdateAllSprites();
+
+    // Get ready to save sprite positions.
+    SaveSprites();
 }
 
 void OnCleanup(void)
 {
+    // Let BASIC reenable it after warm restart.
     SetVICCharsEnabled(false);
     SetSpritesEnabled(0x00U);
 }
 
 void OnPostRender(void)
 {
-    // Nothing really to demo here.  But it's available.
+    UpdateAllSprites();
+
+    // Minimize the chance of screen tearing by making sure the change is queued in border space.
+    currentSplitLine += currentSplitLineDelta;
+    // Only split in visible space.
+    if ((currentSplitLine == VIC_CHAR_BOTTOM_LINE) || (currentSplitLine == VIC_CHAR_TOP_LINE))
+    {
+        currentSplitLineDelta = -currentSplitLineDelta;
+    }
+    SetScreenSplit(currentSplitLine);
 }

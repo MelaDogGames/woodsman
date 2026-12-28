@@ -160,13 +160,25 @@ uint8_t GetRandom8Bit(void);
 // Set the exit flag manually.
 void RequestC64Exit(void);
 
-// REQUIRED IN MAIN_C, happens just after the VIC is completely setup.  Load your character rom and main menu now.
+/*
+* REQUIRED IN MAIN_C, happens just after the VIC is completely setup.  Load your character rom and main menu now.
+* NOTE: VIC character screen will be turned off during this, and it arrives here with sprites off too.  
+* You don't have to enable either of them during this step.  It's recommended not to or you could see asset flashing.
+* When the callback returns, VIC character screen and sprites will be turned back on.
+*/
 void OnStart(void);
-// REQUIRED IN MAIN_C, happens just after the while loop starts its next iteration.
-void OnInput(void);
-// REQUIRED IN MAIN_C, happens just after OnInput.
+/* 
+* REQUIRED IN MAIN_C, happens just after the Task Pool finishes ticking for this frame.
+* Now is an opportune time to spawn more Tasks based on the game's state.
+* NOTE: The same joystick input status will be carried over from OnUpdate.
+*/
 void OnUpdate(void);
-// REQUIRED IN MAIN_C, happens just after line 251 IRQ on the VIC, or after Raylib finished drawing everything.
+/* 
+* REQUIRED IN MAIN_C, happens just after line 251 IRQ on the VIC, or after Raylib finished drawing everything.
+* Useful for immediately changing sprites from the previous update etc, since you don't usually want to do that mid frame.
+* NOTE: Inputs for the joystick will have been polled before this.
+* WARNING: This will NOT FIRE WHILST LOADING/SAVING files!
+*/
 void OnPostRender(void);
 // REQUIRED IN MAIN_C, happens just after the while loop finally exits.
 void OnCleanup(void);

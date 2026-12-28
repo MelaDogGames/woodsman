@@ -147,6 +147,8 @@ int main()
     SEI();
     POKE(CPU_PORT, KERNAL_BASIC_OFF);
 
+    SetVICCharsEnabled(false);
+
     // Disable CIA-1 and CIA-2 timer interrupts and acknowledge pending ones
     CIA1.icr = 0x7F;
     CIA2.icr = 0x7F;
@@ -194,16 +196,24 @@ int main()
     // CALLBACK
     OnStart();
 
+    SetVICCharsEnabled(true);
+    SetSpritesEnabled(0xffU);
+
     while (!shouldExit)
     {
+        // TODO: Task pool needs to be ticked before Update so that enemy AI can react to stick changes the same frame.
+        // We always want new tasks to start next frame, not immediately.
+        
+
+        // CALLBACK
+        OnUpdate();
+
         // Nothing to do whilst waiting for the frame to end.
+        // Unlike raylib we wait until here because we don't want to start updating graphics mid-raster and causing tearing.
         while (!nextFrame) {};
 
         // Acknowledge frame end.
         nextFrame = false;
-
-        // CALLBACK
-        OnPostRender();
 
         // Now we get the input state of the joysticks at the end of this frame to optimize masked checks later.
         // Both ports as inputs so neither side drives the keyboard matrix.
@@ -214,13 +224,7 @@ int main()
         currentStick = CIA1.pra;
 
         // CALLBACK
-        OnInput();
-
-        // TODO: Task pool needs to be ticked before Update so that enemy AI can react to stick changes the same frame.
-        
-
-        // CALLBACK
-        OnUpdate();
+        OnPostRender();
     }
 
     // CALLBACK
