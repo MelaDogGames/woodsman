@@ -104,12 +104,6 @@ uint8_t ReadSaveMemory(const uint16_t index);
 void SetScreenSplit(const uint8_t line);
 
 /* 
-* REQUIRED SOMEWHERE IN while(ShouldC64Exit()) { }.
-* The game engine is rigged to always put VIC at $4000.  This makes Raylib implementation more explicit than constantly emulating memory.
-* On the C64, it waits until end of screen IRQ.  On Raylib, it emulates rasterization immediately.
-*/
-void Render(void);
-/* 
 * Write directly to sprite registers, automatically splitting 9-bit coordinates etc.  
 * Needed as wrapped just in case we multiplex with Raylib for accurate artifacting.
 * All sprites are on by default.  If you want sprites off, either Poke, or point to an empty slot.
@@ -162,15 +156,18 @@ bool GetStickDown(const C64StickCode stickCode);
 // Uses Fast 16-bit Galois LFSR or Raylib's GetRandomInRange to return an 8-bit value.
 uint8_t GetRandom8Bit(void);
 
-// REQUIRED IN while() LOOP OF GAME.  Raylib does extra stuff beyond just its own exit checks.
-bool ShouldC64Exit(void);
 // Set the exit flag manually.
 void RequestC64Exit(void);
 
-// REQUIRED AT START OF main().  This will disable KERNAL, clear the new screen, load the menu charset specified, etc.
-void Start(const uint8_t menuCharsetHexFilename);
-
-// REQUIRED AT END OF main().  This will allow return back to caller, usually the fastloader (or exit back to Desktop on PC).
-void Cleanup(void);
+// REQUIRED IN MAIN_C, happens just after the VIC is completely setup.  Load your character rom and main menu now.
+void OnStart(void);
+// REQUIRED IN MAIN_C, happens just after the while loop starts its next iteration.
+void OnInput(void);
+// REQUIRED IN MAIN_C, happens just after OnInput.
+void OnUpdate(void);
+// REQUIRED IN MAIN_C, happens just after line 251 IRQ on the VIC, or after Raylib finished drawing everything.
+void OnPostRender(void);
+// REQUIRED IN MAIN_C, happens just after the while loop finally exits.
+void OnCleanup(void);
 
 #endif // FRAMEWORK_H

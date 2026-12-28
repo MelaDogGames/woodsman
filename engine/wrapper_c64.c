@@ -1,4 +1,4 @@
-#include "framework.h"
+#include "engine.h"
 #include "loader.h"
 #include <stdio.h>
 #include <string.h>
@@ -88,7 +88,8 @@ NO_ZP_RODATA static const uint8_t colBackRowHi[25]   = ROW_HI_TABLE(COLOR_BACK);
 *   INTERNAL VARIABLES
 *///--------------------------------------------------------
 
-static bool shouldExit = false;
+static volatile bool shouldExit = false;
+static volatile bool nextFrame = false;
 static uint16_t rngState = 0xace1U; // Fallback non-zero seed.
 static uint8_t currentStick = 0xffU; // Just optimizes out uneccessary rechecks per frame.
 static uint16_t splitLine = 251;    // By default, don't split.
@@ -126,6 +127,8 @@ void IRQSplitScreen(void) {
 
         // Give time to store away registers.
         SetVICIRQLine(splitLine - 1);
+
+        nextFrame = true;
     }
 
     // Acknowledge the VIC-II raster interrupt (Interrupt Request Register: $D019)
@@ -135,10 +138,10 @@ void IRQSplitScreen(void) {
 
 
 /*----------------------------------------------------------
-*   FUNCTION IMPLEMENTATION FOR FRAMEWORK
+*   FUNCTION IMPLEMENTATION FOR ENGINE
 *///--------------------------------------------------------
 
-void Start(const uint8_t menuCharsetHexFilename)
+int main()
 {
     // Don't let the unbanked KERNAL cause issues.
     SEI();
@@ -165,9 +168,6 @@ void Start(const uint8_t menuCharsetHexFilename)
     // Now that kernal interrupt is overridden, let's reenable them.
     CLI();
 
-    // Let's load everything before we switch screens, holding the BASIC screen for as long as needed.
-    LoadAsset(menuCharsetHexFilename, MENU_CHAR);
-
     // Set bits 0 and 1 to output.
     CIA2.ddra |= 0x03U;
 
@@ -190,22 +190,53 @@ void Start(const uint8_t menuCharsetHexFilename)
     uint16_t seed = ((uint16_t)CIA1.ta_lo) | VIC.rasterline;
     // Seed cannot be zero otherwise LFSR fails to multiply.
     rngState = (seed != 0) ? seed : 0xace1U;
+
+    // CALLBACK
+    OnStart();
+
+    while (!shouldExit)
+    {
+        // Nothing to do whilst waiting for the frame to end.
+        while (!nextFrame) {};
+
+        // Acknowledge frame end.
+        nextFrame = false;
+
+        // CALLBACK
+        OnPostRender();
+
+        // Now we get the input state of the joysticks at the end of this frame to optimize masked checks later.
+        // Both ports as inputs so neither side drives the keyboard matrix.
+        CIA1.ddra = 0x00;
+        CIA1.ddrb = 0x00;
+
+        // Control Port 2 is on PRA, not PRB.
+        currentStick = CIA1.pra;
+
+        // CALLBACK
+        OnInput();
+
+        // TODO: Task pool needs to be ticked before Update so that enemy AI can react to stick changes the same frame.
+        
+
+        // CALLBACK
+        OnUpdate();
+    }
+
+    // CALLBACK
+    OnCleanup();
+
+    POKE(CPU_PORT, KERNAL_BASIC_ON);
+    CLI();
+
+    // Now go KERNAL RESET.
+    __asm__ volatile ("jmp $fce2");
 }
 
 void ClearScreen(void)
 {
     memset((uint8_t*)SCREEN_FRONT, 0x00U, 1000);
     memset((uint8_t*)COLOR_FRONT, 0x00U, 1000);
-}
-    
-
-void Cleanup(void)
-{
-    POKE(CPU_PORT, KERNAL_BASIC_ON);
-    CLI();
-
-    // Now go KERNAL RESET.
-    __asm__ volatile ("jmp $fce2");
 }
 
 void SetVICCharsEnabled(bool on)
@@ -218,23 +249,6 @@ void SetVICCharsEnabled(bool on)
     {
         VIC.ctrl1 &= (uint8_t)~VIC_DEN;
     }
-}
-
-void Render(void)
-{
-    // Wait until next frame begins (line 0)
-    while ((VIC.ctrl1 & 0x80U) || (VIC.rasterline >= 250)) { }
-
-    // Then wait until frame ends.
-    while (!(VIC.ctrl1 & 0x80U) && (VIC.rasterline < 250)) { }
-
-    // Now we get the input state of the joysticks at the end of this frame to optimize masked checks later.
-    // Both ports as inputs so neither side drives the keyboard matrix.
-    CIA1.ddra = 0x00;
-    CIA1.ddrb = 0x00;
-
-    // Control Port 2 is on PRA, not PRB.
-    currentStick = CIA1.pra;
 }
 
 void SetScreenSplit(uint8_t line)
@@ -256,11 +270,6 @@ void SetMulticolors(const uint8_t backgroundColor, const uint8_t charColor1, con
 
     VIC.spr_mcolor0 = spriteColor1;
     VIC.spr_mcolor1 = spriteColor2;
-}
-
-bool ShouldC64Exit(void)
-{
-    return shouldExit;
 }
 
 void SetSpritesEnabled(const uint8_t enableMask)

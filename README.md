@@ -1,5 +1,5 @@
 # Description
-A framework and game source code mostly designed for the C64 game Woodsman, which cross compiles to PC, using LLVM-MOS and Raylib targets.
+An engine and game source code mostly designed for the C64 game Woodsman, which cross compiles to PC, using LLVM-MOS and Raylib targets.
 I decided to make this public because this was the most frustrating assembly project I've ever had to deal with.  So many undocumented features...
 So here you go.  The collision, graphics, and sprite code on Raylib will help a lot too.
 
@@ -31,11 +31,13 @@ Most dependencies are pulled with `git submodule update --recursive` in here, bu
 - LLVM-MOS-SDK (much too large to submodule into this project, no point!  MUST be the SDK or header files will be missing.)
 
 # Features
-The `framework/framework.h` header is a great place to see what all is supported by your game development.  
+The `engine/engine.h` header is a great place to see what all is supported by your game development.  
 You should place your game into the `game` folder.
-This framework is NOT a true C64 emulator.  We do not ship any roms, just emulating the VIC itself.
+This engine is NOT a true C64 emulator.  We do not ship any roms, just emulating the VIC itself.
 The "CPU side of things" is compiled directly to x86 like any other program.
 Except for the C64 target to LLVM-MOS, of course.
+It is called an engine (previously a framework) because my opinions on the layout of your game are enforced.
+That said that's why this is open source; tweak that as you please!
 Obvious in the assets folder, I highly recommend using C64Studio to generate your char and sprite sets.  
 
 ## IMPORTANT CAVEATS
@@ -43,6 +45,7 @@ Save files are named F8 to FF, do not use those for your asset names.
 All asset files that will be put onto the disk must be named in hex.
 When exporting your sprite sheet make sure to only export indexes 96-255, 
 otherwise it will overlap memory outside of $5800-$7FFF
+You MUST implement an OnStart, OnUpdate, OnInput, OnPostDraw
 
 ## Cross Platform Wrapper Features
 - [x] Input
@@ -58,6 +61,7 @@ otherwise it will overlap memory outside of $5800-$7FFF
 - [x] Fastsaving Saves
 - [x] Screen splitting
 - [x] Toggle VIC
+- [ ] Engine callbacks
 - [ ] SID PRG Music
 
 - ## Shared Library Features
@@ -66,7 +70,6 @@ otherwise it will overlap memory outside of $5800-$7FFF
 - [ ] Text Parsing
 - [ ] Save-file by Array/Struct
 - [ ] Task Pool
-
 - [ ] Blank Transition
 
 ## (Not planned)

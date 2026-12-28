@@ -4,7 +4,7 @@
 */
 
 
-#include "framework.h"
+#include "engine.h"
 
 // Used for the line pingpong test in BounceMark
 uint8_t currentSplitLine = 151;
@@ -44,7 +44,7 @@ void RandomizeSpriteSpeeds()
 }
 
 // Inspired by Raylib's Bunnymark.
-void BounceMark(void)
+void OnUpdate(void)
 {
     for (uint8_t i = 0; i < 8; i++)
     {
@@ -108,12 +108,12 @@ void LoadSprites()
     }
 }
 
-int main(void)
+void OnStart(void)
 {
     SetVICCharsEnabled(false);
 
     // Load the menu char rom 10.chr.
-    Start(0x10U);
+    LoadAsset(0x10U, MENU_CHAR);
     // Load the split char rom 11.chr.
     LoadAsset(0x11U, PLAYFIELD_CHAR);
 
@@ -136,45 +136,45 @@ int main(void)
 
     SetVICCharsEnabled(true);
     SetSpritesEnabled(0xffU);
+}
 
-    while (!ShouldC64Exit())
+void OnInput(void)
+{
+    if (GetC64KeyDown(C64_KEY_SPACE))
     {
-        BounceMark();
-
-        // Always the last step so we wait for end of inner frame.
-        Render();
-        
-        if (GetC64KeyDown(C64_KEY_SPACE))
+        // Make it disappear by pulling $00 all back.
+        for (uint8_t y = 0; y < 25; y++)
         {
-            // Make it disappear by pulling $00 all back.
-            for (uint8_t y = 0; y < 25; y++)
+            for (uint8_t x = 0; x < 40; x++)
             {
-                for (uint8_t x = 0; x < 40; x++)
-                {
-                    RestoreChar(x, y);
-                }
+                RestoreChar(x, y);
             }
-        }
-
-        if (GetStickDown(C64_JOY_UP))
-        {
-            LoadSprites();
-        }
-
-        if (GetStickDown(C64_JOY_DOWN))
-        {
-            SaveSprites();
-        }
-
-        if (GetStickDown(C64_JOY_FIRE))
-        {
-            RequestC64Exit();
         }
     }
 
+    if (GetStickDown(C64_JOY_UP))
+    {
+        LoadSprites();
+    }
+
+    if (GetStickDown(C64_JOY_DOWN))
+    {
+        SaveSprites();
+    }
+
+    if (GetStickDown(C64_JOY_FIRE))
+    {
+        RequestC64Exit();
+    }
+}
+
+void OnCleanup(void)
+{
     SetVICCharsEnabled(false);
     SetSpritesEnabled(0x00U);
+}
 
-    Cleanup();
-    return 0;
+void OnPostRender(void)
+{
+    // Nothing really to demo here.  But it's available.
 }

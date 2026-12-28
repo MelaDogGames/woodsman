@@ -1,4 +1,4 @@
-#include "framework.h"
+#include "engine.h"
 #include "raylib.h"
 #include "exodecrunch.h"
 
@@ -247,10 +247,10 @@ static inline void DrawSprites(void)
 
 
 /*----------------------------------------------------------
-*   FUNCTION IMPLEMENTATION FOR FRAMEWORK_H
+*   FUNCTION IMPLEMENTATION FOR ENGINE
 *///--------------------------------------------------------
 
-void Start(const uint8_t menuCharsetHexFilename)
+int main(void)
 {
     for (uint16_t i = 0; i < 16384; i++) {
         // VICE-style short-period DRAM init pattern (00 00 FF FF FF FF 00 00...)
@@ -258,9 +258,6 @@ void Start(const uint8_t menuCharsetHexFilename)
         uint8_t base = ((i + 2U) & 0x04U) ? 0xFFU : 0x00U;
         vicRam[i] = base;
     }
-
-    // Let's load everything before we switch screens, holding the BASIC screen for as long as needed.
-    LoadAsset(menuCharsetHexFilename, MENU_CHAR);
 
     // Enforce clearing the screen for VICE's random noise emulation, and real hardware RAM warmups.
     ClearScreen();
@@ -300,70 +297,84 @@ void Start(const uint8_t menuCharsetHexFilename)
     locSpMc0 = GetShaderLocation(multicolorSpriteShader, "uSpMc0");
     locSpMc1 = GetShaderLocation(multicolorSpriteShader, "uSpMc1");
     SetShaderValueV(multicolorSpriteShader, locSpPalette, paletteVec4, SHADER_UNIFORM_VEC4, 16);
+
+    // CALLBACK
+    OnStart();
+
+    while (!(shouldClose || WindowShouldClose()))
+    {
+        UpdateVICAtlas();
+
+        BeginTextureMode(renderTexture);
+            // 384x272 window (320x200 active area + 32px left/right & 36px top/bottom borders)
+
+            // Fill border
+            Color borderColor = VICColorToRaylibColor(currentBorderColor);
+            ClearBackground(borderColor);
+            
+            if (screenVisible)
+            {
+                DrawChars();
+            }
+
+            // Handles if each one is active or not separately.
+            DrawSprites();
+
+            // Draw outer border on top of sprites.
+            DrawRectangle(0.0f, 0.0f, 384.0f, 36.0f, borderColor);
+            DrawRectangle(0.0f, 0.0f, 32.0f, 272.0f, borderColor);
+            DrawRectangle(32.0f + 320.0f, 0.0f, 384.0f, 272.0f, borderColor);
+            DrawRectangle(0.0f, 36.0f + 200.0f, 384.0f, 272.0f, borderColor);
+
+        EndTextureMode();
+
+        BeginDrawing();
+            ClearBackground(BLACK);
+
+            // Note the negative height on src to flip OpenGL's Y-axis back right-side up
+            Rectangle src = {
+                0.0f,
+                0.0f,
+                (float)renderTexture.texture.width,
+                -(float)renderTexture.texture.height
+            };
+
+            Rectangle dst = {
+                0.0f,
+                0.0f,
+                (float)GetScreenWidth(),
+                (float)GetScreenHeight()
+            };
+
+            DrawTexturePro(renderTexture.texture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, WHITE);
+
+            DrawFPS(10, 10);
+
+        EndDrawing();
+
+        // CALLBACK
+        OnPostRender();
+
+        // CALLBACK
+        OnInput();
+
+        // TODO: Task pool needs to be ticked before Update so that enemy AI can react to stick changes the same frame.
+
+        // CALLBACK
+        OnUpdate();
+    }
+
+    // CALLBACK
+    OnCleanup();
+
+    UnloadTexture(vicBankAsTexture);
+    UnloadRenderTexture(renderTexture);
 }
 
 void ClearScreen(void)
 {
     memset(vicRam, 0x00U, 1000);
     memset(vicColorRam, 0x00U, 1000);
-}
-
-void Cleanup(void)
-{
-    UnloadTexture(vicBankAsTexture);
-    UnloadRenderTexture(renderTexture);
-}
-
-void Render(void)
-{
-    UpdateVICAtlas();
-
-    BeginTextureMode(renderTexture);
-        // 384x272 window (320x200 active area + 32px left/right & 36px top/bottom borders)
-
-        // Fill border
-        Color borderColor = VICColorToRaylibColor(currentBorderColor);
-        ClearBackground(borderColor);
-        
-        if (screenVisible)
-        {
-            DrawChars();
-        }
-
-        // Handles if each one is active or not separately.
-        DrawSprites();
-
-        // Draw outer border on top of sprites.
-        DrawRectangle(0.0f, 0.0f, 384.0f, 36.0f, borderColor);
-        DrawRectangle(0.0f, 0.0f, 32.0f, 272.0f, borderColor);
-        DrawRectangle(32.0f + 320.0f, 0.0f, 384.0f, 272.0f, borderColor);
-        DrawRectangle(0.0f, 36.0f + 200.0f, 384.0f, 272.0f, borderColor);
-
-    EndTextureMode();
-
-    BeginDrawing();
-        ClearBackground(BLACK);
-
-        // Note the negative height on src to flip OpenGL's Y-axis back right-side up
-        Rectangle src = {
-            0.0f,
-            0.0f,
-            (float)renderTexture.texture.width,
-            -(float)renderTexture.texture.height
-        };
-
-        Rectangle dst = {
-            0.0f,
-            0.0f,
-            (float)GetScreenWidth(),
-            (float)GetScreenHeight()
-        };
-
-        DrawTexturePro(renderTexture.texture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, WHITE);
-
-        DrawFPS(10, 10);
-
-    EndDrawing();
 }
 
 void SetScreenSplit(uint8_t line)
@@ -407,11 +418,6 @@ uint8_t GetRandom8Bit(void)
 {
     // No modulo bias here, we divide evenly into the bits with this.
     return GetRandomValue(0, 255);
-}
-
-bool ShouldC64Exit(void)
-{
-    return WindowShouldClose() || shouldClose;
 }
 
 void RequestC64Exit(void)

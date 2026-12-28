@@ -99,16 +99,16 @@ find_program(LLVM_MOS_CLANG
 
 set(ALWAYS_COMPILED_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/game/main.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/framework/shared.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/engine/shared.c"
 )
 
 set(GAME_SRC     
     ${ALWAYS_COMPILED_SOURCES}
-    "${CMAKE_CURRENT_SOURCE_DIR}/framework/wrapper_c64.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/engine/wrapper_c64.c"
 )
 set(GAME_INC_DIRS
     "${CMAKE_CURRENT_SOURCE_DIR}/game"
-    "${CMAKE_CURRENT_SOURCE_DIR}/framework"
+    "${CMAKE_CURRENT_SOURCE_DIR}/engine"
     "${STAGE_DIR}"
 )
 set(GAME_INC_FLAGS ${GAME_INC_DIRS})
@@ -311,12 +311,12 @@ add_subdirectory(raylib)
 
 add_executable(c64_project 
     ${ALWAYS_COMPILED_SOURCES}
-    "framework/wrapper_raylib.c"
+    "engine/wrapper_raylib.c"
     "exomizer/rawdecrs/exodecr.c"   # Specifically FORWARD decrunching.
 )
 
 target_compile_definitions(c64_project PRIVATE PLATFORM_RAYLIB)
-target_include_directories(c64_project PRIVATE "game" "framework" "exomizer/rawdecrs")
+target_include_directories(c64_project PRIVATE "game" "engine" "exomizer/rawdecrs")
 target_link_libraries(c64_project PRIVATE raylib)
 
 # Just in case
