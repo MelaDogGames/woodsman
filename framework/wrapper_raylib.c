@@ -263,10 +263,7 @@ void Start(const uint8_t menuCharsetHexFilename)
     LoadAsset(menuCharsetHexFilename, MENU_CHAR);
 
     // Enforce clearing the screen for VICE's random noise emulation, and real hardware RAM warmups.
-    memset(vicRam, 0x00U, 1000);
-    memset(&vicRam[1024], 0x00U, 1000);
-    memset(vicColorSwapRam, 0x00U, 1000);
-    memset(vicColorRam, 0x00U, 1000);
+    ClearScreen();
 
     SetTargetFPS(50);
 
@@ -303,6 +300,12 @@ void Start(const uint8_t menuCharsetHexFilename)
     locSpMc0 = GetShaderLocation(multicolorSpriteShader, "uSpMc0");
     locSpMc1 = GetShaderLocation(multicolorSpriteShader, "uSpMc1");
     SetShaderValueV(multicolorSpriteShader, locSpPalette, paletteVec4, SHADER_UNIFORM_VEC4, 16);
+}
+
+void ClearScreen(void)
+{
+    memset(vicRam, 0x00U, 1000);
+    memset(vicColorRam, 0x00U, 1000);
 }
 
 void Cleanup(void)

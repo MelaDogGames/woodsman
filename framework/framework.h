@@ -151,6 +151,8 @@ void RestoreChar(const uint8_t x, const uint8_t y);
 uint8_t GetChar(const uint8_t x, const uint8_t y);
 // Get a color on the COLOR RAM.  Useful for rarity detection (shiny metals etc).  Named C64 to avoid Raylib name.
 uint8_t GetC64Color(const uint8_t x, const uint8_t y);
+// Mostly used internally, but helpful to clear everything as quick as possible.
+void ClearScreen(void);
 
 // Get current pressed key.
 bool GetC64KeyDown(const C64KeyCode keyCode);

@@ -168,12 +168,6 @@ void Start(const uint8_t menuCharsetHexFilename)
     // Let's load everything before we switch screens, holding the BASIC screen for as long as needed.
     LoadAsset(menuCharsetHexFilename, MENU_CHAR);
 
-    // Enforce clearing the screen for VICE's random noise emulation, and real hardware RAM warmups.
-    memset((uint8_t*)SCREEN_FRONT, 0x00U, 1000);
-    memset((uint8_t*)SCREEN_BACK, 0x00U, 1000);
-    memset((uint8_t*)COLOR_BACK, 0x00U, 1000);
-    // We wait until the bank is switched to do the colour clearing.
-
     // Set bits 0 and 1 to output.
     CIA2.ddra |= 0x03U;
 
@@ -189,14 +183,21 @@ void Start(const uint8_t menuCharsetHexFilename)
     // Enforce multicolor sprites.
     VIC.spr_mcolor = 0xffU;
 
-    // NOW we colour ram clear.
-    memset((uint8_t*)COLOR_FRONT, 0x00U, 1000);
+    // Enforce clearing the screen for VICE's random noise emulation, and real hardware RAM warmups.
+    ClearScreen();
 
     // Generate a fresh random seed by using CIA1's 10th of a second since live as MSB, and VIC Raster Line as LSB.
     uint16_t seed = ((uint16_t)CIA1.ta_lo) | VIC.rasterline;
     // Seed cannot be zero otherwise LFSR fails to multiply.
     rngState = (seed != 0) ? seed : 0xace1U;
 }
+
+void ClearScreen(void)
+{
+    memset((uint8_t*)SCREEN_FRONT, 0x00U, 1000);
+    memset((uint8_t*)COLOR_FRONT, 0x00U, 1000);
+}
+    
 
 void Cleanup(void)
 {

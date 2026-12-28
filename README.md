@@ -58,6 +58,7 @@ otherwise it will overlap memory outside of $5800-$7FFF
 - [x] Fastsaving Saves
 - [x] Screen splitting
 - [x] Toggle VIC
+- [ ] Clear Screen
 - [ ] SID PRG Music
 
 - ## Shared Library Features
@@ -66,7 +67,7 @@ otherwise it will overlap memory outside of $5800-$7FFF
 - [ ] Text Parsing
 - [ ] Save-file by Array/Struct
 - [ ] Task Pool
-- [ ] Clear Screen
+
 - [ ] Blank Transition
 
 ## (Not planned)
