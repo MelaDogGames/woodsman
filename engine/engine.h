@@ -148,7 +148,10 @@ uint8_t GetChar(const uint8_t x, const uint8_t y);
 // Get a color on the COLOR RAM.  Useful for rarity detection (shiny metals etc).  Named C64 to avoid Raylib name.
 uint8_t GetC64Color(const uint8_t x, const uint8_t y);
 // Mostly used internally, but helpful to clear everything as quick as possible.
-void ClearScreen(void);
+void FillScreen(const char ch, const uint8_t color);
+
+// Draw a string using maximum coordinate constraints (like a text box).  WARNING: UTF-8, NOT PETSCII.  NEEDS NULL TERMINATION.  Your char rom must be UTF-8 aligned!
+void DrawC64String(const char* string, const uint8_t color, uint8_t xMin, uint8_t yMin, uint8_t xMax, uint8_t yMax);
 
 // Get current pressed key.
 bool GetC64KeyDown(const C64KeyCode keyCode);

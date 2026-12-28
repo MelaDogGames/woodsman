@@ -261,7 +261,7 @@ int main(void)
     }
 
     // Enforce clearing the screen for VICE's random noise emulation, and real hardware RAM warmups.
-    ClearScreen();
+    FillScreen(0x00U, 0x00U);
 
     SetTargetFPS(50);
 
@@ -378,10 +378,10 @@ int main(void)
     return 0;
 }
 
-void ClearScreen(void)
+void FillScreen(const char ch, const uint8_t color)
 {
-    memset(vicRam, 0x00U, 1000);
-    memset(vicColorRam, 0x00U, 1000);
+    memset(vicRam, ch, 1000);
+    memset(vicColorRam, color, 1000);
 }
 
 void SetScreenSplit(uint8_t line)

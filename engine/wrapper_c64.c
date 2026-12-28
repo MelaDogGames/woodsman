@@ -126,8 +126,6 @@ void IRQSplitScreen(void) {
         VIC.addr = VIC_CURRENTCHAR_PLAYFIELD;
 
         SetVICIRQLine(splitLine);
-
-        nextFrame = true;
     }
 
     // Acknowledge the VIC-II raster interrupt (Interrupt Request Register: $D019)
@@ -185,7 +183,7 @@ int main()
     VIC.spr_mcolor = 0xffU;
 
     // Enforce clearing the screen for VICE's random noise emulation, and real hardware RAM warmups.
-    ClearScreen();
+    FillScreen(0x00U, 0x00U);
 
     // Generate a fresh random seed by using CIA1's 10th of a second since live as MSB, and VIC Raster Line as LSB.
     uint16_t seed = ((uint16_t)CIA1.ta_lo) | VIC.rasterline;
@@ -207,16 +205,9 @@ int main()
         // CALLBACK
         OnUpdate();
 
-        // Do not allow rendering to start late, it must only happen at the very end of a frame!
-        // So if update completed late, skip the frame it bled into.
-        if (nextFrame)
-        {
-            // Force acknowledge to skip.
-            nextFrame = false;
-        }
-        // Nothing to do whilst waiting for the frame to end.
-        // Unlike raylib we wait until here because we don't want to start updating graphics mid-raster and causing tearing.
-        while (!nextFrame) {};
+        // Setting a flag inside the IRQ didn't work, so here's a while loop that I know did work.
+        while (VIC.rasterline > VIC_CHAR_END_FRAME_LINE) {}
+        while (VIC.rasterline < VIC_CHAR_END_FRAME_LINE) {}
 
         // Acknowledge frame end.
         nextFrame = false;
@@ -254,10 +245,10 @@ int main()
     // NOTE: no return 0, because we never get there.
 }
 
-void ClearScreen(void)
+void FillScreen(const char ch, const uint8_t color)
 {
-    memset((uint8_t*)SCREEN_FRONT, 0x00U, 1000);
-    memset((uint8_t*)COLOR_FRONT, 0x00U, 1000);
+    memset((uint8_t*)SCREEN_FRONT, ch, 1000);
+    memset((uint8_t*)COLOR_FRONT, color, 1000);
 }
 
 void SetVICCharsEnabled(bool on)

@@ -5,7 +5,7 @@ include(ExternalProject)
 set(STAGE_DIR "${CMAKE_CURRENT_BINARY_DIR}/stage")
 file(MAKE_DIRECTORY "${STAGE_DIR}")
 
-#set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 
 project(c64_project LANGUAGES C)
 
@@ -315,12 +315,30 @@ add_executable(c64_project
     "exomizer/rawdecrs/exodecr.c"   # Specifically FORWARD decrunching.
 )
 
+# No console on Windows if Release mode.
+if(WIN32)
+    set_target_properties(c64_project PROPERTIES
+        WIN32_EXECUTABLE $<NOT:$<CONFIG:Debug>>
+    )
+
+    if(MSVC)
+        target_link_options(c64_project PRIVATE
+            $<$<NOT:$<CONFIG:Debug>>:/ENTRY:mainCRTStartup>
+        )
+    elseif(MINGW)
+        target_link_options(c64_project PRIVATE
+            $<$<NOT:$<CONFIG:Debug>>:-mwindows>
+        )
+    endif()
+endif()
+
 target_compile_definitions(c64_project PRIVATE PLATFORM_RAYLIB)
 target_include_directories(c64_project PRIVATE "game" "engine" "exomizer/rawdecrs")
 target_link_libraries(c64_project PRIVATE raylib)
 
 # Just in case
 if(APPLE)
+    set_target_properties(your_app PROPERTIES MACOSX_BUNDLE TRUE)
     target_link_libraries(game_pc PRIVATE "-framework IOKit" "-framework Cocoa" "-framework OpenGL")
 endif()
 

@@ -143,14 +143,10 @@ void OnStart(void)
     // Load the split char rom 11.chr.
     LoadAsset(0x11U, PLAYFIELD_CHAR);
 
-    for (uint8_t y = 0; y < 25; y++)
-    {
-        for (uint8_t x = 0; x < 40; x++)
-        {
-            SetChar(GetRandom8Bit(), x, y);
-            SetColor(C64_MCWHITE, x, y);
-        }
-    }
+    // Fill COLOR RAM with white so that char rom 2 shows up.
+    FillScreen(0x00U, C64_MCWHITE);
+
+    DrawC64String("WELCOME TO WOODSMAN ENGINE.\n THIS IS AN EXAMPLE!", C64_MCWHITE, 5, 20, 30, 2);
 
     SetBorderColor(C64_LIGHTBLUE);
     SetMulticolors(C64_BLACK, C64_GRAY2, C64_GRAY3, C64_RED, C64_GREEN);
