@@ -5,7 +5,7 @@ include(ExternalProject)
 set(STAGE_DIR "${CMAKE_CURRENT_BINARY_DIR}/stage")
 file(MAKE_DIRECTORY "${STAGE_DIR}")
 
-set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+#set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 
 project(c64_project LANGUAGES C)
 

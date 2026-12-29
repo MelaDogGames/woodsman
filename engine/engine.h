@@ -133,12 +133,13 @@ void SetBorderColor(const uint8_t borderColor);
 void SetChar(const uint8_t newChar, const uint8_t x, const uint8_t y);
 // Set just the colour.  Separated so that damage flashes are optimized.  Inlines very nicely beside SetChar though.
 void SetColor(const uint8_t color, const uint8_t x, const uint8_t y);
+
 /*
 * Push a character at that coordinate to the SWAP BUFFER,
 * such as to display an image on top of background to be restored later.
 * For safety, this also pushes the index at COLOR_RAM into COLOR_BACK (at $b000)
-* You're allowed to do this explicitly so that objects that resize etc
-* don't push their previous sizes to the back.
+* You're allowed to do this explicitly so that objects that resize etc.
+* But, don't push their previous sizes to the back.  Restore the previous first.
 */ 
 void PushCharToSwap(const uint8_t x, const uint8_t y);
 /*
@@ -147,10 +148,12 @@ void PushCharToSwap(const uint8_t x, const uint8_t y);
 * For safety, this also pushes the index at COLOR_RAM into COLOR_BACK (at $b000)
 */ 
 void RestoreChar(const uint8_t x, const uint8_t y);
+
 // Get a character on the FRONT BUFFER.  Useful for collision detection.
 uint8_t GetChar(const uint8_t x, const uint8_t y);
 // Get a color on the COLOR RAM.  Useful for rarity detection (shiny metals etc).  Named C64 to avoid Raylib name.
 uint8_t GetC64Color(const uint8_t x, const uint8_t y);
+
 // Mostly used internally, but helpful to clear everything as quick as possible.
 void FillScreen(const char ch, const uint8_t color);
 
@@ -160,14 +163,26 @@ void FillScreen(const char ch, const uint8_t color);
  * WARNING: THE TEXT MUST BE UTF-8, NOT PETSCII.  NEEDS NULL TERMINATION.  
  * Your char rom must be UTF-8 aligned!
  */
-void DrawC64String(const char* string, const uint8_t color, uint8_t xMin, uint8_t yMin, uint8_t xMax, uint8_t yMax);
+void DrawC64String(const char* string, const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
+// Draw a box of a single colour.  Useful for updating the flashing colour of an existing String on screen.
+void DrawC64ColorBox(const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
 /*
  * Draw a char image using maximum coordinate constraints.
  * This one lets you define a string of colours as well, very useful for taking in C array exports from C64Studio .mapprojects
  * WARNING: THE TEXT MUST BE UTF-8, NOT PETSCII.  NEEDS NULL TERMINATION.  
  * Your char rom must be UTF-8 aligned!
  */
-void DrawC64CharImage(const uint8_t* chars, const uint8_t* colors, uint8_t xMin, uint8_t yMin, uint8_t xMax, uint8_t yMax);
+void DrawCharImage(const uint8_t* chars, const uint8_t* colors, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
+/*
+ * Draw an image's colours only using maximum coordinate constraints.
+ * Very useful for taking in C array exports from C64Studio .mapprojects
+ * Used for flashing an existing image's colours, such as if a tile takes damage.
+ */
+void DrawC64ColorImage(const uint8_t* colors, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
+// Push an entire image area to swap.  Very useful for growing tiles.
+void PushCharImageToSwap(const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
+// Pop an entire image from swap.  Very useful for restoring the background an image got placed on.
+void RestoreCharImage(const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
 
 // Get current pressed key.
 bool GetC64KeyDown(const C64KeyCode keyCode);

@@ -161,8 +161,11 @@ void OnStart(void)
     // Fill COLOR RAM with white so that char rom 2 shows up.
     FillScreen(0x00U, C64_MCWHITE);
 
+    // Test that it's the correct memory area.
+    PushCharImageToSwap(12, 24, 20, 1);
+
     DrawC64String("WELCOME TO WOODSMAN ENGINE.\n THIS IS AN EXAMPLE!", C64_MCWHITE, 5, 20, 30, 2);
-    
+    DrawC64String("YOU CAN'T SEE ME!", C64_MCWHITE, 12, 24, 20, 1);
 
     SetBorderColor(C64_LIGHTBLUE);
     SetSpriteMulticolors(C64_RED, C64_BLUE);
@@ -185,6 +188,28 @@ void OnPostRender(void)
 {
     UpdateAllSprites();
 
-    DrawC64CharImage(tile_tree_chars, tile_tree_colors, GetRandom8Bit() & 31, GetRandom8Bit() & 15, 2, 2);
-    DrawC64CharImage(tile_rock_chars, tile_rock_colors, GetRandom8Bit() & 31, GetRandom8Bit() & 15, 3, 3);
+    uint8_t randomX = GetRandom8Bit() & 31;
+    uint8_t randomY = GetRandom8Bit() & 15;
+    uint8_t randomT = GetRandom8Bit() & 1;
+
+    // You usually won't need to DrawC64ColorImage immediately after DrawC64CharImage.
+    // We just do so here to demonstrate that it works.
+    switch (randomT)
+    {
+        case 0:
+            DrawCharImage(tile_tree_chars, tile_tree_colors, randomX, randomY, 2, 2);
+            DrawC64ColorImage(tile_tree_colors, randomX, randomY, 2, 2);
+            break;
+        case 1:
+            DrawCharImage(tile_rock_chars, tile_rock_colors, randomX, randomY, 3, 3);
+            DrawC64ColorImage(tile_rock_colors, randomX, randomY, 3, 3);
+            break;
+    }
+
+    // Updates the existing message on screen with a random multicolour.
+    DrawC64ColorBox((GetRandom8Bit() & 7) + 8, 5, 20, 30, 2);
+
+    // Bring back the zeroed memory from swap to delete the "you can't see me!" text.
+    RestoreCharImage(12, 24, 20, 1);
+    
 }
