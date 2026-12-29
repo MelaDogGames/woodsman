@@ -56,40 +56,53 @@ void RandomizeSpriteSpeeds(void)
     }
 }
 
+// Wait until the frame ends that has the sprites update to their new positions.
+TASK_METHOD_FN(ReenableSprites)
+{
+    SetSpritesEnabled(0xffU);
+}
+
 void SaveSprites(void)
 {
-    for (uint8_t s = 0; s < 8; s++)
-    {
-        // When writing manually like this, it must be in the same order as load.
-        // We don't need to save colour or pointer updates.
-        WriteSaveMemory((uint8_t*)sprites.x, sizeof(sprites.x), 0);
-        WriteSaveMemory(sprites.y, sizeof(sprites.y), sizeof(sprites.x));
-        WriteSaveMemory((uint8_t*)sprites.xd, sizeof(sprites.xd), sizeof(sprites.x) + sizeof(sprites.y));
-        WriteSaveMemory((uint8_t*)sprites.yd, sizeof(sprites.yd), sizeof(sprites.x) + sizeof(sprites.y) + sizeof(sprites.xd));
-    }
+    SetSpritesEnabled(0x00U);
+
+    // When writing manually like this, it must be in the same order as load.
+    // We don't need to save colour or pointer updates.
+    WriteSaveMemory((uint8_t*)sprites.x, sizeof(sprites.x), 0);
+    WriteSaveMemory(sprites.y, sizeof(sprites.y), sizeof(sprites.x));
+    WriteSaveMemory((uint8_t*)sprites.xd, sizeof(sprites.xd), sizeof(sprites.x) + sizeof(sprites.y));
+    WriteSaveMemory((uint8_t*)sprites.yd, sizeof(sprites.yd), sizeof(sprites.x) + sizeof(sprites.y) + sizeof(sprites.xd));
 
     SaveSlot(0);
+
+    // Stops sprites showing up in the old position for a frame.
+    const uint8_t taskID = GetNextTaskSlot();
+    PlaceTask(taskID, WaitForFrames(taskID, 2), &ReenableSprites, AlwaysEndSelf());
 }
 
 void LoadSprites(void)
 {
+    SetSpritesEnabled(0x00U);
+
     LoadSlot(0);
 
-    for (uint8_t s = 0; s < 8; s++)
-    {
-        // When reading back manually like this, it must be in the same order as save.
-        // NOTE: usually, developers will just save entire structs.  Instead of ripping it apart like this.
-        // We demonstrate how to rip it apart with the indexes, just in case.
-        ReadSaveMemory((uint8_t*)sprites.x, sizeof(sprites.x), 0);
-        ReadSaveMemory(sprites.y, sizeof(sprites.y), sizeof(sprites.x));
-        ReadSaveMemory((uint8_t*)sprites.xd, sizeof(sprites.xd), sizeof(sprites.x) + sizeof(sprites.y));
-        ReadSaveMemory((uint8_t*)sprites.yd, sizeof(sprites.yd), sizeof(sprites.x) + sizeof(sprites.y) + sizeof(sprites.xd));
-    }
+    // When reading back manually like this, it must be in the same order as save.
+    // NOTE: usually, developers will just save entire structs.  Instead of ripping it apart like this.
+    // We demonstrate how to rip it apart with the indexes, just in case.
+    ReadSaveMemory((uint8_t*)sprites.x, sizeof(sprites.x), 0);
+    ReadSaveMemory(sprites.y, sizeof(sprites.y), sizeof(sprites.x));
+    ReadSaveMemory((uint8_t*)sprites.xd, sizeof(sprites.xd), sizeof(sprites.x) + sizeof(sprites.y));
+    ReadSaveMemory((uint8_t*)sprites.yd, sizeof(sprites.yd), sizeof(sprites.x) + sizeof(sprites.y) + sizeof(sprites.xd));
+
+    // Stops sprites showing up in the old position for a frame.
+    const uint8_t taskID = GetNextTaskSlot();
+    PlaceTask(taskID, WaitForFrames(taskID, 2), &ReenableSprites, AlwaysEndSelf());
 }
 
-// Inspired by Raylib's Bunnymark.
+// Just input for now.
 void OnUpdate(void)
 {
+    // Inspired by Raylib's Bunnymark.  Fires before update.
     if (GetC64KeyDown(C64_KEY_SPACE))
     {
         // Make it disappear by pulling $00 all back.
@@ -119,6 +132,7 @@ void OnUpdate(void)
 
     // You usually won't want to actually change the sprite rendering until later.
     // So instead we just do the motion code in here.
+    // NOTE: They disappear if you LoadSprites first before generating with SaveSprites.
     for (uint8_t i = 0; i < 8; i++)
     {
         sprites.x[i] += sprites.xd[i];
@@ -136,16 +150,6 @@ void OnUpdate(void)
             sprites.y[i] += sprites.yd[i];
         }
     }
-}
-
-// Specifically, uploading them to the VIC registers.
-void UpdateAllSprites(void)
-{
-    // Demonstrating that usually you don't want to update sprites until the very end of the frame.
-    for (uint8_t i = 0; i < 8; i++)
-    {
-        UpdateSprite(i, sprites.p[i], sprites.x[i], sprites.y[i], sprites.c[i]);
-    } 
 }
 
 void OnStart(void)
@@ -172,9 +176,12 @@ void OnStart(void)
     SetMenuMulticolors(C64_BLACK, C64_GRAY2, C64_GRAY3);
     SetPlayfieldMulticolors(C64_WHITE, C64_BROWN, C64_GRAY2);
 
-    // NOTE: This can cause them to show up half visible mid frame, but that's much easier to deal with on the eyes.
     RandomizeSpriteSpeeds();
-    UpdateAllSprites();
+    SetVICCharsEnabled(true);
+
+    // Stops sprites showing up in the old position for a partial frame.
+    const uint8_t taskID = GetNextTaskSlot();
+    PlaceTask(taskID, WaitForFrames(taskID, 1), &ReenableSprites, AlwaysEndSelf());
 
     // NOTE: DO NOT SAVE SO SOON AFTER LOADING, it may cause the IRQ vector to be invalidated.
 }
@@ -186,11 +193,16 @@ void OnCleanup(void)
 
 void OnPostRender(void)
 {
-    UpdateAllSprites();
+    // Demonstrating that usually you don't want to update sprites until the very end of the frame.
+    for (uint8_t i = 0; i < 8; i++)
+    {
+        // Specifically the VIC register, not the motion code.
+        UpdateSprite(i, sprites.p[i], sprites.x[i], sprites.y[i], sprites.c[i]);
+    }
 
-    uint8_t randomX = GetRandom8Bit() & 31;
-    uint8_t randomY = GetRandom8Bit() & 15;
-    uint8_t randomT = GetRandom8Bit() & 1;
+    const uint8_t randomX = GetRandom8Bit() & 31;
+    const uint8_t randomY = GetRandom8Bit() & 15;
+    const uint8_t randomT = GetRandom8Bit() & 1;
 
     // You usually won't need to DrawC64ColorImage immediately after DrawC64CharImage.
     // We just do so here to demonstrate that it works.

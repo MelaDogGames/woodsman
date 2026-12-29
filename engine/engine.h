@@ -44,6 +44,12 @@
 #define C64_MCBLUE            0x0E
 #define C64_MCYELLOW          0x0F
 
+// Indicates that the max value is actually a trigger to search for the next available task slot instead of a specific one.
+// NOTE: This will also set max tasks.
+#define NEXT_AVAILABLE_TASK   32
+// How much data is in a task's temporary memory.
+#define TASK_DATA_LENGTH      4
+
 // The only keycodes we needed for Woodsman.  Add more if you need more.
 typedef enum {
     C64_KEY_RIGHT_SHIFT = 0x34,
@@ -60,6 +66,21 @@ typedef enum {
     C64_JOY_FIRE = 0x10
 } C64StickCode;
 
+typedef bool TaskReadyFn(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter);
+typedef void TaskMethodFn(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter);
+typedef void TaskTransitionFn(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter);
+
+// Easily spin up a callback without nasty syntax repetition.
+#define TASK_READY_FN(name) bool name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
+// Easily spin up a callback without nasty syntax repetition.
+#define TASK_METHOD_FN(name) void name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
+// Easily spin up a callback without nasty syntax repetition.
+#define TASK_TRANSITION_FN(name) void name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
+
+typedef TaskReadyFn* TaskReadyCallback;
+typedef TaskMethodFn* TaskMethodCallback;
+typedef TaskTransitionFn* TaskTransitionCallback;
+
 // NOTE: Because Raylib has no interrupt callbacks during file loading (no async), we don't support IRQ loading screens.
 
 // Play SID music.  DOES NOT SUPPORT HEADERS, PLEASE EXPORT AS PRG.
@@ -67,13 +88,47 @@ void PlaySong(const uint16_t addr);
 // Stop music and SFX during loading.
 void StopSID(void);
 
+/*
+* Get the next available task ID.  Useful for calling the template ready and transition functions.  
+* Returns NEXT_AVAILABLE_TASK if out of slots.
+* WARNING: Cache this, do not call multiple times!
+*/ 
+uint8_t GetNextTaskSlot(void);
+/*
+* Queue a task into the Task Pool system to a specific slot.
+*
+* For each function pointer you get:
+* uint16_t will be the timer of the task.
+* uint8_t* is a small amount of memory that persists between ready checks.
+* uint8_t is the current ID of the task, useful for self destructing.  NOTE: the ID changes as tasks get removed.
+*
+* And the function pointers themselves:
+* Ready - returns true if it's time to execute Method.  
+* Method - returns void when completed.  Placed this way so the exits are clearly intentional.
+* Transition - Executes after Method returns.  Used to trigger either a self destruct, chained task, or keeping it alive to reset.
+*
+* You can either pass GetNextTaskSlot() into taskID, or an explicit taskID to replace a task.  Great for state swapping.
+* WARNING: DO NOT USE IN ANY NMI/IRQ
+*
+* NOTE: Tasks are guaranteed not to tick until the next frame after they're spawned.  So tasks spawning tasks never causes immediate tick.
+*/
+void PlaceTask(uint8_t taskID, TaskReadyCallback ready, TaskMethodCallback method, TaskTransitionCallback transition);
+/*
+* Forget about the current task and shrink the pool.  Useful on self destructs for transitions (such as for one-and-done tasks).
+* If you pass NEXT_AVAILABLE_TASK into TaskID, it will completely empty the pool instead.
+* WARNING: DO NOT USE IN ANY NMI/IRQ
+*/ 
+void DestroyTask(const uint8_t taskID);
+// Optional.  Store some data inside of the task to pass it like parameters without messy templating.
+void InitializeTaskData(const uint8_t taskID, const uint8_t (*data)[TASK_DATA_LENGTH]);
+
 // Turn on and off visible viewport
 void SetVICCharsEnabled(bool on);
 
 /*
 * Load a crunched file straight into C64 memory.  ONLY ASSETS.
 * The Raylib side of the wrapper will ASSUME ADDRESS BETWEEN $4000 AND $AFFF (VIC AND SID MEMORY)
-* WARNING: SPRITES AND SCREEN SPLIT WILL BE DISABLED UNTIL DONE!
+* WARNING: SPRITES MUST BE DISABLED!
 * This is stitched into one instead of separating music and graphics
 * because without it, it's impossible to pack bin assets that have both.
 */
@@ -81,14 +136,14 @@ void LoadAsset(uint8_t hexcodeFilename, const uint16_t addr);
 
 /*
 * Load a SAVE FILE straight into C64 memory. 
-* WARNING: SPRITES AND SPLIT WILL BE DISABLED UNTIL DONE!
+* WARNING: SPRITES MUST BE DISABLED!
 * YOU HAVE FILENAMES $f8 TO $ff AVAILABLE.
 */  
 void LoadSlot(const uint8_t slot);
 /*
 * Save a SAVE FILE straight from C64 memory.  
 * WARNING: on C64, Covert Bitops Loader requires the file already exist at the same size! 
-* WARNING: SPRITES AND SCREEN SPLIT WILL BE DISABLED UNTIL DONE!
+* WARNING: SPRITES MUST BE DISABLED!
 * YOU HAVE FILENAMES $f8 TO $ff AVAILABLE
 */
 void SaveSlot(const uint8_t slot);
@@ -217,5 +272,14 @@ void OnUpdate(void);
 void OnPostRender(void);
 // REQUIRED IN MAIN_C, happens just after the while loop finally exits.  Useful for final file saves.
 void OnCleanup(void);
+
+// Common ready.  Pass into ready of QueueTask().
+TaskReadyCallback WaitForFrames(const uint8_t taskID, const uint16_t frames);
+
+// Common transition.  Pass into transition of QueueTask().
+TaskTransitionCallback NeverEndSelf(void);
+// Common transition.  Pass into transition of QueueTask().
+TaskTransitionCallback AlwaysEndSelf(void);
+
 
 #endif // FRAMEWORK_H

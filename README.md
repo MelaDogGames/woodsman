@@ -69,12 +69,11 @@ and thus is not a platforming or shooter engine that needs the scrolling.
 - ## Shared Library Features
 - [x] Text Drawing
 - [x] Char Image I/O
-- [ ] Task Pool
+- [x] Task Pool
 - [ ] Scenes
+- [ ] Menus
 - [ ] Smooth Sprite Motion (8.8 Fractions)
 - [ ] AABB Collision
-
-
 
 ## (Not planned)
 - [ ] True Double Buffering

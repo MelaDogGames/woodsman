@@ -66,6 +66,14 @@
 
 
 /*----------------------------------------------------------
+*   INTERNAL LINKAGE
+*///--------------------------------------------------------
+
+extern void UpdateTasks(void);
+
+
+
+/*----------------------------------------------------------
 *   INTERNAL CONSTANTS
 *///--------------------------------------------------------
 
@@ -217,14 +225,12 @@ int main()
     // CALLBACK
     OnStart();
 
-    SetVICCharsEnabled(true);
-    SetSpritesEnabled(0xffU);
+    // The programmer is in charge of when it's time to show the screen.
 
     while (!shouldExit)
     {
-        // TODO: Task pool needs to be ticked before Update so that enemy AI can react to stick changes the same frame.
         // We always want new tasks to start next frame, not immediately.
-        
+        UpdateTasks();
 
         // CALLBACK
         OnUpdate();
@@ -390,9 +396,6 @@ bool GetC64KeyDown(const C64KeyCode keyCode)
 // NOTE: This is the reason hexcodeFilename cannot be const.  asm volatile in llvm-mos cannot accept it as an lvalue into +a.
 void LoadAsset(uint8_t hexcodeFilename, const uint16_t addr)
 {
-    uint8_t previousSpriteEnable = GetSpritesEnabled();
-    SetSpritesEnabled(0x00U);
-
     uint8_t destLo = (uint8_t)addr;
     uint8_t destHi = (uint8_t)(addr >> 8);
 
@@ -405,15 +408,10 @@ void LoadAsset(uint8_t hexcodeFilename, const uint16_t addr)
         : [fn] "i"(LoadExomizer3Raw)
         : "c", "v", "memory"
     );
-
-    SetSpritesEnabled(previousSpriteEnable);
 }
 
 void LoadSlot(const uint8_t slot)
 {
-    uint8_t previousSpriteEnable = GetSpritesEnabled();
-    SetSpritesEnabled(0x00U);
-
     uint8_t slotMasked = slot & 7;
     uint8_t finalSlot = 0xf8U + slotMasked;
 
@@ -429,15 +427,10 @@ void LoadSlot(const uint8_t slot)
         : [fn] "i"(LoadUnpackedRaw)
         : "x", "y", "c", "v", "memory"
     );
-
-    SetSpritesEnabled(previousSpriteEnable);
 }
 
 void SaveSlot(const uint8_t slot)
 {
-    uint8_t previousSpriteEnable = GetSpritesEnabled();
-    SetSpritesEnabled(0x00U);
-
     uint8_t slotMasked = slot & 7;
     uint8_t finalSlot = 0xf8U + slotMasked;
 
@@ -464,8 +457,6 @@ void SaveSlot(const uint8_t slot)
           [lenHi] "i"(zpBitsHi)
         : "x", "y", "c", "v", "memory"
     );
-
-    SetSpritesEnabled(previousSpriteEnable);
 }
 
 void WriteSaveMemory(uint8_t* dataIn, const size_t length, const uint16_t startIndex)

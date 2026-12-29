@@ -1,13 +1,22 @@
 #include "engine.h"
 #include "raylib.h"
-#include "rlgl.h"
 
 #include <stdio.h>
 #include <string.h>
 
 /*----------------------------------------------------------
+*   INTERNAL LINKAGE
+*///--------------------------------------------------------
+
+extern void UpdateTasks(void);
+
+
+
+/*----------------------------------------------------------
 *   INTERNAL TYPEDEFS
 *///--------------------------------------------------------
+
+// Its fine for this one to be an Array of Structs because x86 benefits from it.
 typedef struct {
     bool     enabled;
     uint16_t x;        // Full 9-bit X coordinate (0..511)
@@ -34,6 +43,7 @@ static const uint16_t frontScreenStart = 0x0000U;
 static const uint16_t swapScreenStart = 0x0400U;
 static const uint16_t menuCharStart = 0x0800U;
 static const uint16_t playfieldCharStart = 0x1000U;
+
 
 
 /*----------------------------------------------------------
@@ -88,15 +98,14 @@ static int currentSpMc0 = C64_PURPLE;
 static int currentSpMc1 = C64_BLACK;
 
 static SpriteRenderRegister spriteRenderRegisters[8] = {
-    // Wake up all sprites immediately, as main() does on the C64 side.
-    { .enabled = true, .x = 0, .y = 0, .color = C64_WHITE,     .expandX = false, .expandY = false }, // Sprite 0
-    { .enabled = true, .x = 0, .y = 0, .color = C64_RED,       .expandX = false, .expandY = false }, // Sprite 1
-    { .enabled = true, .x = 0, .y = 0, .color = C64_CYAN,      .expandX = false, .expandY = false }, // Sprite 2
-    { .enabled = true, .x = 0, .y = 0, .color = C64_PURPLE,    .expandX = false, .expandY = false }, // Sprite 3
-    { .enabled = true, .x = 0, .y = 0, .color = C64_GREEN,     .expandX = false, .expandY = false }, // Sprite 4
-    { .enabled = true, .x = 0, .y = 0, .color = C64_BLUE,      .expandX = false, .expandY = false }, // Sprite 5
-    { .enabled = true, .x = 0, .y = 0, .color = C64_YELLOW,    .expandX = false, .expandY = false }, // Sprite 6
-    { .enabled = true, .x = 0, .y = 0, .color = C64_LIGHTBLUE, .expandX = false, .expandY = false }, // Sprite 7
+    { .enabled = false, .x = 0, .y = 0, .color = C64_WHITE,     .expandX = false, .expandY = false }, // Sprite 0
+    { .enabled = false, .x = 0, .y = 0, .color = C64_RED,       .expandX = false, .expandY = false }, // Sprite 1
+    { .enabled = false, .x = 0, .y = 0, .color = C64_CYAN,      .expandX = false, .expandY = false }, // Sprite 2
+    { .enabled = false, .x = 0, .y = 0, .color = C64_PURPLE,    .expandX = false, .expandY = false }, // Sprite 3
+    { .enabled = false, .x = 0, .y = 0, .color = C64_GREEN,     .expandX = false, .expandY = false }, // Sprite 4
+    { .enabled = false, .x = 0, .y = 0, .color = C64_BLUE,      .expandX = false, .expandY = false }, // Sprite 5
+    { .enabled = false, .x = 0, .y = 0, .color = C64_YELLOW,    .expandX = false, .expandY = false }, // Sprite 6
+    { .enabled = false, .x = 0, .y = 0, .color = C64_LIGHTBLUE, .expandX = false, .expandY = false }, // Sprite 7
 };
 
 
@@ -333,8 +342,8 @@ int main(void)
 
     while (!(shouldClose || WindowShouldClose()))
     {
-        // TODO: Task pool needs to be ticked before Update so that enemy AI can react to stick changes the same frame.
         // We always want new tasks to start next frame, not immediately.
+        UpdateTasks();
 
         // CALLBACK
         OnUpdate();
