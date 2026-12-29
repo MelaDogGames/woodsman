@@ -303,26 +303,16 @@ void SetSpriteMulticolors(const uint8_t multiColor1, const uint8_t multiColor2)
 
 void SetMenuMulticolors(const uint8_t background, const uint8_t multiColor1, const uint8_t multiColor2)
 {
-    // Don't let the screen bleed only one colour for a frame; either all or nothing.
-    SEI(); 
-
     menuBackgroundColor = background;
     menuCharColor1 = multiColor1;
     menuCharColor2 = multiColor2;
-
-    CLI();
 }
 
 void SetPlayfieldMulticolors(const uint8_t background, const uint8_t multiColor1, const uint8_t multiColor2)
 {
-    // Don't let the screen bleed only one colour for a frame; either all or nothing.
-    SEI(); 
-
     playfieldBackgroundColor = background;
     playfieldCharColor1 = multiColor1;
     playfieldCharColor2 = multiColor2;
-
-    CLI();
 }
 
 void SetSpritesEnabled(const uint8_t enableMask)

@@ -173,8 +173,7 @@ void OnStart(void)
     RandomizeSpriteSpeeds();
     UpdateAllSprites();
 
-    // Get ready to save sprite positions.
-    SaveSprites();
+    // NOTE: DO NOT SAVE SO SOON AFTER LOADING, it may cause the IRQ vector to be invalidated.
 }
 
 void OnCleanup(void)
