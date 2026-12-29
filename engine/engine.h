@@ -119,8 +119,12 @@ void SetSpritesEnabled(const uint8_t enableMask);
 // Used to restore the state after a load or save.
 uint8_t GetSpritesEnabled(void);
 
-// Simple.  For rendering only.  Combined with background because most of the time, you're going to update all of them to change day/night cycles or seasons.
-void SetMulticolors(const uint8_t backgroundColor, const uint8_t charColor1, const uint8_t charColor2, const uint8_t spriteColor1, const uint8_t spriteColor2);
+// Simple.  Lets you regain one extra colour versus the seasonal ground.  Kept separate so it swaps on the raster IRQ.
+void SetMenuMulticolors(const uint8_t backgroundColor, const uint8_t multiColor1, const uint8_t multiColor2);
+// Simple.  Combined with background because most of the time, you're going to update all of them to change day/night cycles or seasons.
+void SetPlayfieldMulticolors(const uint8_t backgroundColor, const uint8_t multiColor1, const uint8_t multiColor2);
+// Simple.  Since sprites are only used on the playfield, no use changing their shared colours around.
+void SetSpriteMulticolors(const uint8_t multiColor1, const uint8_t multiColor2);
 // Simple.  Useful for flashes.  For rendering only.
 void SetBorderColor(const uint8_t borderColor);
 
@@ -150,8 +154,20 @@ uint8_t GetC64Color(const uint8_t x, const uint8_t y);
 // Mostly used internally, but helpful to clear everything as quick as possible.
 void FillScreen(const char ch, const uint8_t color);
 
-// Draw a string using maximum coordinate constraints (like a text box).  WARNING: UTF-8, NOT PETSCII.  NEEDS NULL TERMINATION.  Your char rom must be UTF-8 aligned!
+/*
+ * Draw a string using maximum coordinate constraints.
+ * You can use the size constraints to draw an image as well, but this does all one colour instead of a colour array.
+ * WARNING: THE TEXT MUST BE UTF-8, NOT PETSCII.  NEEDS NULL TERMINATION.  
+ * Your char rom must be UTF-8 aligned!
+ */
 void DrawC64String(const char* string, const uint8_t color, uint8_t xMin, uint8_t yMin, uint8_t xMax, uint8_t yMax);
+/*
+ * Draw a char image using maximum coordinate constraints.
+ * This one lets you define a string of colours as well, very useful for taking in C array exports from C64Studio .mapprojects
+ * WARNING: THE TEXT MUST BE UTF-8, NOT PETSCII.  NEEDS NULL TERMINATION.  
+ * Your char rom must be UTF-8 aligned!
+ */
+void DrawC64CharImage(const uint8_t* chars, const uint8_t* colors, uint8_t xMin, uint8_t yMin, uint8_t xMax, uint8_t yMax);
 
 // Get current pressed key.
 bool GetC64KeyDown(const C64KeyCode keyCode);

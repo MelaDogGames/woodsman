@@ -6,9 +6,22 @@
 
 #include "engine.h"
 
-// Used for the line pingpong test in BounceMark
-uint8_t currentSplitLine = 151;
-int8_t currentSplitLineDelta = 1;
+#define SPLIT_LINE 200
+// Don't let sprites approach the split line to reduce badlines.
+#define SPRITE_BOTTOM_BOUNDARY 179
+
+// Exported using C64Studio (.mapproject Export tile data as elements > Export method to C Array )
+const unsigned char tile_tree_chars[]={
+0x01,0x02,0x03,0x04};
+
+const unsigned char tile_tree_colors[]={
+0x0D,0x0D,0x0D,0x0D};
+
+const unsigned char tile_rock_chars[]={
+0x00,0x05,0x06,0x07,0x08,0x09,0x0A,0x0B,0x0C};
+
+const unsigned char tile_rock_colors[]={
+0x08,0x08,0x09,0x09,0x09,0x09,0x09,0x09,0x09};
 
 // Struct of Arrays style, for optimization on 6502.  More important than cache hits are on x86/ARM.
 typedef struct
@@ -24,7 +37,7 @@ typedef struct
 // Sprites stay in bounds between (24, 50) and (320, 229)
 Sprites sprites = {
     .x = { 24, 48, 72, 96, 120, 144, 168, 192 },
-    .y = { 50, 75, 100, 125, 150, 175, 200, 225 },
+    .y = { 50, 60, 70, 80, 90, 100, 110, 120 },
     .xd = { 0, 0, 0, 0, 0, 0, 0, 0 },
     .yd = { 0, 0, 0, 0, 0, 0, 0, 0 },
     .p = { 0xf0U, 0xf1U, 0xf2U, 0xf3U, 0xf4U, 0xf5U, 0xf6U, 0xf7U  },
@@ -37,8 +50,8 @@ void RandomizeSpriteSpeeds(void)
     {
         while ((sprites.xd[i] == 0) || (sprites.yd[i] == 0))
         {
-            sprites.xd[i] = GetRandom8Bit() & 7;
-            sprites.yd[i] = GetRandom8Bit() & 7;
+            sprites.xd[i] = GetRandom8Bit() & 3;
+            sprites.yd[i] = GetRandom8Bit() & 3;
         }
     }
 }
@@ -111,32 +124,34 @@ void OnUpdate(void)
         sprites.x[i] += sprites.xd[i];
         sprites.y[i] += sprites.yd[i];
 
-        // On PAL the screen is 384 x 272.
+        // On PAL the screen is 384 x 272, positioned 24 pixels right, 50 scanlines down
         if ((sprites.x[i] <= 24) || (sprites.x[i] >= 320))
         {
             sprites.xd[i] = -sprites.xd[i];
+            sprites.x[i] += sprites.xd[i];
         }
-        if ((sprites.y[i] <= 50) || (sprites.y[i] >= 229))
+        if ((sprites.y[i] <= 50) || (sprites.y[i] >= SPRITE_BOTTOM_BOUNDARY))
         {
             sprites.yd[i] = -sprites.yd[i];
+            sprites.y[i] += sprites.yd[i];
         }
     }
 }
 
-// Specifically, to upload them to the VIC registers.
+// Specifically, uploading them to the VIC registers.
 void UpdateAllSprites(void)
 {
     // Demonstrating that usually you don't want to update sprites until the very end of the frame.
     for (uint8_t i = 0; i < 8; i++)
     {
         UpdateSprite(i, sprites.p[i], sprites.x[i], sprites.y[i], sprites.c[i]);
-    }
+    } 
 }
 
 void OnStart(void)
 {
-    // Force the raster split to start in the middle.
-    SetScreenSplit(currentSplitLine);
+    // Force the raster split to start
+    SetScreenSplit(SPLIT_LINE);
 
     // Load the menu char rom 10.chr.
     LoadAsset(0x10U, MENU_CHAR);
@@ -147,9 +162,12 @@ void OnStart(void)
     FillScreen(0x00U, C64_MCWHITE);
 
     DrawC64String("WELCOME TO WOODSMAN ENGINE.\n THIS IS AN EXAMPLE!", C64_MCWHITE, 5, 20, 30, 2);
+    
 
     SetBorderColor(C64_LIGHTBLUE);
-    SetMulticolors(C64_BLACK, C64_GRAY2, C64_GRAY3, C64_RED, C64_GREEN);
+    SetSpriteMulticolors(C64_RED, C64_BLUE);
+    SetMenuMulticolors(C64_BLACK, C64_GRAY2, C64_GRAY3);
+    SetPlayfieldMulticolors(C64_WHITE, C64_BROWN, C64_GRAY2);
 
     // NOTE: This can cause them to show up half visible mid frame, but that's much easier to deal with on the eyes.
     RandomizeSpriteSpeeds();
@@ -168,12 +186,6 @@ void OnPostRender(void)
 {
     UpdateAllSprites();
 
-    // Minimize the chance of screen tearing by making sure the change is queued in border space.
-    currentSplitLine += currentSplitLineDelta;
-    // Only split in visible space.
-    if ((currentSplitLine == VIC_CHAR_BOTTOM_LINE) || (currentSplitLine == VIC_CHAR_TOP_LINE))
-    {
-        currentSplitLineDelta = -currentSplitLineDelta;
-    }
-    SetScreenSplit(currentSplitLine);
+    DrawC64CharImage(tile_tree_chars, tile_tree_colors, GetRandom8Bit() & 31, GetRandom8Bit() & 15, 2, 2);
+    DrawC64CharImage(tile_rock_chars, tile_rock_colors, GetRandom8Bit() & 31, GetRandom8Bit() & 15, 3, 3);
 }

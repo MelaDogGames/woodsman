@@ -1,6 +1,6 @@
 #include "engine.h"
 #include "raylib.h"
-#include "exodecrunch.h"
+#include "rlgl.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -62,9 +62,12 @@ static RenderTexture2D renderTexture = {0};
 static Shader multicolorShader = {0};
 static Shader multicolorSpriteShader = {0};
 static int locPalette = 0;
-static int locBg0 = 0;
-static int locBg1 = 0;
-static int locBg2 = 0;
+static int locPfBg0 = 0;
+static int locPfBg1 = 0;
+static int locPfBg2 = 0;
+static int locMenuBg0 = 0;
+static int locMenuBg1 = 0;
+static int locMenuBg2 = 0;
 static int locSpPalette = 0;
 static int locSpMc0 = 0;
 static int locSpMc1 = 0;
@@ -75,9 +78,12 @@ static uint8_t currentSplitLine = 251;
 static bool screenVisible = true;
 
 // These are passed to shaders which does SHADER_UNIFORM_INT
-static int currentBGColor0 = C64_BLUE;
-static int currentBGColor1 = C64_WHITE;
-static int currentBGColor2 = C64_RED;
+static int currentMenuBGColor0 = C64_BLUE;
+static int currentMenuBGColor1 = C64_WHITE;
+static int currentMenuBGColor2 = C64_RED;
+static int currentPlayfieldBGColor0 = C64_BLUE;
+static int currentPlayfieldBGColor1 = C64_WHITE;
+static int currentPlayfieldBGColor2 = C64_RED;
 static int currentSpMc0 = C64_PURPLE;
 static int currentSpMc1 = C64_BLACK;
 
@@ -150,54 +156,72 @@ static inline void DrawChars(void)
     // Setup once before the loop
     BeginShaderMode(multicolorShader);
 
-    SetShaderValue(multicolorShader, locBg0, &currentBGColor0, SHADER_UNIFORM_INT);
-    SetShaderValue(multicolorShader, locBg1, &currentBGColor1, SHADER_UNIFORM_INT);
-    SetShaderValue(multicolorShader, locBg2, &currentBGColor2, SHADER_UNIFORM_INT);
+    SetShaderValue(multicolorShader, locPfBg0, &currentPlayfieldBGColor0, SHADER_UNIFORM_INT);
+    SetShaderValue(multicolorShader, locPfBg1, &currentPlayfieldBGColor1, SHADER_UNIFORM_INT);
+    SetShaderValue(multicolorShader, locPfBg2, &currentPlayfieldBGColor2, SHADER_UNIFORM_INT);
 
-    uint8_t col = 0, row = 0;
-    for (uint16_t i = 0; i < 1000; i++) {
-        uint8_t screenCode = vicRam[frontScreenStart + i];
-        uint8_t colorCode  = vicColorRam[i] & 0x0fU;
+    SetShaderValue(multicolorShader, locMenuBg0, &currentMenuBGColor0, SHADER_UNIFORM_INT);
+    SetShaderValue(multicolorShader, locMenuBg1, &currentMenuBGColor1, SHADER_UNIFORM_INT);
+    SetShaderValue(multicolorShader, locMenuBg2, &currentMenuBGColor2, SHADER_UNIFORM_INT);
 
-        float srcX = (float)((screenCode & 0x0fU) << 3U);
-        float srcYOffset = (float)((screenCode >> 4U) << 3U);
+    bool switchedToMenuColors = false;
+    uint16_t i = 0;
 
-        float dstX = screenOriginX + (float)col * charSize;
-        float dstY = screenOriginY + (float)row * charSize;
-
-        // Encode raw 4-bit color RAM value into tint.r so Raylib keeps batching
-        Color encodedTint = { colorCode, 255, 255, 255 };
-
+    for (uint8_t row = 0; row < 25; row++) {
         int rowTopY    = row * 8;
         int rowBottomY = rowTopY + 8;
 
         if (currentSplitLine >= rowBottomY) {
-            // Entire character is above the split line -> playfield charset
-            Rectangle src = { srcX, playfieldAtlasY + srcYOffset, 8.0f, 8.0f };
-            Rectangle dst = { dstX, dstY, 8.0f, 8.0f };
-            DrawTexturePro(vicBankAsTexture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+            // Entire row is above the split -> Playfield charset & Playfield colors
+            for (uint8_t col = 0; col < 40; col++, i++) {
+                uint8_t screenCode = vicRam[frontScreenStart + i];
+                // G = 0 -> Playfield
+                Color encodedTint  = { vicColorRam[i] & 0x0fU, 0, 255, 255 };
+
+                Rectangle src = { (float)((screenCode & 0x0fU) << 3U), playfieldAtlasY + (float)((screenCode >> 4U) << 3U), 8.0f, 8.0f };
+                Rectangle dst = { screenOriginX + (float)col * charSize, screenOriginY + (float)row * charSize, 8.0f, 8.0f };
+                DrawTexturePro(vicBankAsTexture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+            }
         } else if (currentSplitLine <= rowTopY) {
-            // Entire character is at or below the split line -> menu charset
-            Rectangle src = { srcX, menuAtlasY + srcYOffset, 8.0f, 8.0f };
-            Rectangle dst = { dstX, dstY, 8.0f, 8.0f };
-            DrawTexturePro(vicBankAsTexture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+            // Entire row is at or below the split -> Menu charset & Menu colors
+            for (uint8_t col = 0; col < 40; col++, i++) {
+                uint8_t screenCode = vicRam[frontScreenStart + i];
+                // G = 255 -> Menu
+                Color encodedTint  = { vicColorRam[i] & 0x0fU, 255, 255, 255 };
+
+                Rectangle src = { (float)((screenCode & 0x0fU) << 3U), menuAtlasY + (float)((screenCode >> 4U) << 3U), 8.0f, 8.0f };
+                Rectangle dst = { screenOriginX + (float)col * charSize, screenOriginY + (float)row * charSize, 8.0f, 8.0f };
+                DrawTexturePro(vicBankAsTexture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+            }
         } else {
-            // Split occurs mid-character (1:1 pixel mapping)
+            // Mid-character split row: draw all 40 top slices with Playfield colors, then switch uniforms and draw all 40 bottom slices
             float topPx    = (float)(currentSplitLine - rowTopY);
             float bottomPx = 8.0f - topPx;
+            uint16_t rowStartIndex = i;
 
-            Rectangle srcTop = { srcX, playfieldAtlasY + srcYOffset, 8.0f, topPx };
-            Rectangle dstTop = { dstX, dstY, 8.0f, topPx };
-            DrawTexturePro(vicBankAsTexture, srcTop, dstTop, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+            for (uint8_t col = 0; col < 40; col++, i++) {
+                uint8_t screenCode = vicRam[frontScreenStart + i];
+                // G = 0 -> Playfield
+                Color encodedTint  = { vicColorRam[i] & 0x0fU, 0, 255, 255 };
 
-            Rectangle srcBot = { srcX, menuAtlasY + srcYOffset + topPx, 8.0f, bottomPx };
-            Rectangle dstBot = { dstX, dstY + topPx, 8.0f, bottomPx };
-            DrawTexturePro(vicBankAsTexture, srcBot, dstBot, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
-        }
+                Rectangle srcTop = { (float)((screenCode & 0x0fU) << 3U), playfieldAtlasY + (float)((screenCode >> 4U) << 3U), 8.0f, topPx };
+                Rectangle dstTop = { screenOriginX + (float)col * charSize, screenOriginY + (float)row * charSize, 8.0f, topPx };
+                DrawTexturePro(vicBankAsTexture, srcTop, dstTop, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+            }
 
-        if (++col == 40) {
-            col = 0;
-            row++;
+            // Flush all queued playfield quads NOW using playfield BG0-2
+            switchedToMenuColors = true;
+
+            i = rowStartIndex;
+            for (uint8_t col = 0; col < 40; col++, i++) {
+                uint8_t screenCode = vicRam[frontScreenStart + i];
+                // G = 255 -> Menu
+                Color encodedTint  = { vicColorRam[i] & 0x0fU, 255, 255, 255 };
+
+                Rectangle srcBot = { (float)((screenCode & 0x0fU) << 3U), menuAtlasY + (float)((screenCode >> 4U) << 3U) + topPx, 8.0f, bottomPx };
+                Rectangle dstBot = { screenOriginX + (float)col * charSize, screenOriginY + (float)row * charSize + topPx, 8.0f, bottomPx };
+                DrawTexturePro(vicBankAsTexture, srcBot, dstBot, (Vector2){ 0.0f, 0.0f }, 0.0f, encodedTint);
+            }
         }
     }
 
@@ -288,9 +312,12 @@ int main(void)
 
     multicolorShader = LoadShader(NULL, "shaders/multicolorMode.fs");
     locPalette = GetShaderLocation(multicolorShader, "uPalette[0]");
-    locBg0 = GetShaderLocation(multicolorShader, "uBg0");
-    locBg1 = GetShaderLocation(multicolorShader, "uBg1");
-    locBg2 = GetShaderLocation(multicolorShader, "uBg2");
+    locPfBg0 = GetShaderLocation(multicolorShader, "uPfBg0");
+    locPfBg1 = GetShaderLocation(multicolorShader, "uPfBg1");
+    locPfBg2 = GetShaderLocation(multicolorShader, "uPfBg2");
+    locMenuBg0 = GetShaderLocation(multicolorShader, "uBg0");
+    locMenuBg1 = GetShaderLocation(multicolorShader, "uBg1");
+    locMenuBg2 = GetShaderLocation(multicolorShader, "uBg2");
     SetShaderValueV(multicolorShader, locPalette, paletteVec4, SHADER_UNIFORM_VEC4, 16);
 
     multicolorSpriteShader = LoadShader(NULL, "shaders/multicolorSprite.fs");
@@ -394,14 +421,24 @@ void SetBorderColor(const uint8_t borderColor)
     currentBorderColor = borderColor;
 }
 
-void SetMulticolors(const uint8_t backgroundColor, const uint8_t charColor1, const uint8_t charColor2, const uint8_t spriteColor1, const uint8_t spriteColor2)
+void SetSpriteMulticolors(const uint8_t spriteColor1, const uint8_t spriteColor2)
 {
-    currentBGColor0 = backgroundColor;
-    currentBGColor1 = charColor1;
-    currentBGColor2 = charColor2;
-
     currentSpMc0 = spriteColor1;
     currentSpMc1 = spriteColor2;
+}
+
+void SetMenuMulticolors(const uint8_t background, const uint8_t multiColor1, const uint8_t multiColor2)
+{
+    currentMenuBGColor0 = background;
+    currentMenuBGColor1 = multiColor1;
+    currentMenuBGColor2 = multiColor2;
+}
+
+void SetPlayfieldMulticolors(const uint8_t background, const uint8_t multiColor1, const uint8_t multiColor2)
+{
+    currentPlayfieldBGColor0 = background;
+    currentPlayfieldBGColor1 = multiColor1;
+    currentPlayfieldBGColor2 = multiColor2;
 }
 
 void SetSpritesEnabled(const uint8_t enableMask)

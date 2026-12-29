@@ -89,11 +89,18 @@ NO_ZP_RODATA static const uint8_t colBackRowHi[25]   = ROW_HI_TABLE(COLOR_BACK);
 *///--------------------------------------------------------
 
 static volatile bool shouldExit = false;
-static volatile bool nextFrame = false;
-static uint16_t rngState = 0xace1U; // Fallback non-zero seed.
-static uint8_t currentStick = 0xffU; // Just optimizes out uneccessary rechecks per frame.
-static uint16_t splitLine = VIC_CHAR_BOTTOM_LINE;    // By default, don't split.
+static volatile bool nextIsMenu = true;
+static volatile uint16_t rngState = 0xace1U; // Fallback non-zero seed.
+static volatile uint8_t currentStick = 0xffU; // Just optimizes out uneccessary rechecks per frame.
+static volatile uint16_t splitLine = VIC_CHAR_BOTTOM_LINE;    // By default, don't split.
 
+// Used for changing the colours during raster IRQ.
+static volatile uint8_t playfieldBackgroundColor = 0x00U;
+static volatile uint8_t playfieldCharColor1 = 0x00U;
+static volatile uint8_t playfieldCharColor2 = 0x00U;
+static volatile uint8_t menuBackgroundColor = 0x00U;
+static volatile uint8_t menuCharColor1 = 0x00U;
+static volatile uint8_t menuCharColor2 = 0x00U;
 
 
 /*----------------------------------------------------------
@@ -107,28 +114,45 @@ static inline void SetVICIRQLine(const uint8_t line)
     VIC.ctrl1 &= 0x7F;
 }
 
+static inline void SetVICCurrentMulticolor(const uint8_t background, const uint8_t charColor1, const uint8_t charColor2)
+{
+    VIC.bgcolor0 = background;
+    VIC.bgcolor1 = charColor1;
+    VIC.bgcolor2 = charColor2;
+}
+
 __attribute__((interrupt_norecurse)) 
 void IRQSplitScreen(void) {
-    // Assume charswap.
-    if (VIC.rasterline < VIC_CHAR_END_FRAME_LINE)
+    if (nextIsMenu)
     {
-        // Select VIC Screen and Charset to $4000 and $4800
-        // This puts the menu beneath the screen.
+        // Wait for left border of the next scanline to prevent mid-line color/charset tear
+        const uint8_t targetLine = VIC.rasterline + 1;
+        while (VIC.rasterline != targetLine) {}
+
+        // Burn 32 cycles so these get set in HBLANK.  This will still work even on a badline because 
+        __asm__ volatile (
+            "nop\n\t nop\n\t nop\n\t nop\n\t nop\n\t"
+            "nop\n\t nop\n\t nop\n\t nop\n\t nop\n\t"
+            "nop\n\t nop\n\t nop\n\t nop\n\t nop\n\t"
+            "nop\n\t"
+        );
         VIC.addr = VIC_CURRENTCHAR_MENU;
+        SetVICCurrentMulticolor(menuBackgroundColor, menuCharColor1, menuCharColor2);
 
         SetVICIRQLine(VIC_CHAR_END_FRAME_LINE);
+        nextIsMenu = false;
     }
-    // Can also end up here if the splitLine was also 251.
     else
     {
-        // Select VIC Screen and Charset to $4000 and $4800
-        // This puts the playfield above the menu next time we start the top of the frame.
         VIC.addr = VIC_CURRENTCHAR_PLAYFIELD;
+        SetVICCurrentMulticolor(playfieldBackgroundColor, playfieldCharColor1, playfieldCharColor2);
 
-        SetVICIRQLine(splitLine);
+        // Trigger 1 line early so the while-loop above lands cleanly in the left border
+        SetVICIRQLine(splitLine - 1);
+        nextIsMenu = true;
     }
 
-    // Acknowledge the VIC-II raster interrupt (Interrupt Request Register: $D019)
+    // Acknowledge VIC-II raster interrupt
     VIC.irr = 0x01;
 }
 
@@ -209,9 +233,6 @@ int main()
         while (VIC.rasterline > VIC_CHAR_END_FRAME_LINE) {}
         while (VIC.rasterline < VIC_CHAR_END_FRAME_LINE) {}
 
-        // Acknowledge frame end.
-        nextFrame = false;
-
         // Now we get the input state of the joysticks at the end of this frame to optimize masked checks later.
         // Both ports as inputs so neither side drives the keyboard matrix.
         CIA1.ddra = 0x00;
@@ -266,7 +287,7 @@ void SetVICCharsEnabled(bool on)
 void SetScreenSplit(uint8_t line)
 {
     // Give time for register saving.
-    splitLine = line - 1;
+    splitLine = line - 2;
 }
 
 void SetBorderColor(const uint8_t borderColor)
@@ -274,14 +295,34 @@ void SetBorderColor(const uint8_t borderColor)
     VIC.bordercolor = borderColor;
 }
 
-void SetMulticolors(const uint8_t backgroundColor, const uint8_t charColor1, const uint8_t charColor2, const uint8_t spriteColor1, const uint8_t spriteColor2)
+void SetSpriteMulticolors(const uint8_t multiColor1, const uint8_t multiColor2)
 {
-    VIC.bgcolor0 = backgroundColor;
-    VIC.bgcolor1 = charColor1;
-    VIC.bgcolor2 = charColor2;
+    VIC.spr_mcolor0 = multiColor1;
+    VIC.spr_mcolor1 = multiColor2;
+}
 
-    VIC.spr_mcolor0 = spriteColor1;
-    VIC.spr_mcolor1 = spriteColor2;
+void SetMenuMulticolors(const uint8_t background, const uint8_t multiColor1, const uint8_t multiColor2)
+{
+    // Don't let the screen bleed only one colour for a frame; either all or nothing.
+    SEI(); 
+
+    menuBackgroundColor = background;
+    menuCharColor1 = multiColor1;
+    menuCharColor2 = multiColor2;
+
+    CLI();
+}
+
+void SetPlayfieldMulticolors(const uint8_t background, const uint8_t multiColor1, const uint8_t multiColor2)
+{
+    // Don't let the screen bleed only one colour for a frame; either all or nothing.
+    SEI(); 
+
+    playfieldBackgroundColor = background;
+    playfieldCharColor1 = multiColor1;
+    playfieldCharColor2 = multiColor2;
+
+    CLI();
 }
 
 void SetSpritesEnabled(const uint8_t enableMask)
@@ -307,17 +348,15 @@ void UpdateSprite(const uint8_t slot, const uint8_t pointer, const uint16_t x, c
     VIC.spr_color[slot] = color;
 }
 
-// Fast 16-bit Galois LFSR
+// Fast 16-bit Xorshift (period 65535, no diagonal correlation on consecutive calls)
 uint8_t GetRandom8Bit(void)
 {
-    uint8_t lsb = rngState & 1;
-    rngState >>= 1;
-    if (lsb)
-    {
-        rngState ^= 0xb400;
-    }
-    // XOR the high and low bytes for better 8-bit distrubtion (less bias)
-    return (uint8_t)(rngState ^ (rngState >> 8));
+    uint16_t x = rngState;
+    x ^= x << 7;
+    x ^= x >> 9;
+    x ^= x << 8;
+    rngState = x;
+    return (uint8_t)(x ^ (x >> 8));
 }
 
 void RequestC64Exit(void)
