@@ -10,7 +10,7 @@
 *///--------------------------------------------------------
 
 // The max value is also a replacement for "return 0 on error/select all."
-#define MAX_TASKS        32
+#define MAX_TASKS        16
 // How much data is in a task's temporary memory.
 #define TASK_DATA_LENGTH 4
 // Maybe for sprite multiplexing in the future...
