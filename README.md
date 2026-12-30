@@ -74,9 +74,9 @@ Char position of 0 will null terminate on DrawC64String.
 - [x] Format Num To String (no string.h)
 - [ ] AABB Collision
 - [ ] Menus
-- [ ] Sprite Targeting (task system "cross reference" update)
 
-## (Not planned)
+## (Not planned, for Woodsman doesn't need them)
+- [ ] Sprite Targeting (task system "cross reference" update)
 - [ ] Indexed Map Rendering
 - [ ] True Double Buffering
 - [ ] Hardware Scrolling
