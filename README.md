@@ -28,6 +28,7 @@ Most dependencies are pulled with `git submodule update --recursive` in here, bu
 - CMake
 - Git
 - GCC/Clang (obvious why it's not included.)
+- VICE (onto path, for c1541 commands.)
 - LLVM-MOS-SDK (much too large to submodule into this project, no point!  MUST be the SDK or header files will be missing.)
 
 # Features
