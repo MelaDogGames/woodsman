@@ -13,7 +13,6 @@
 *///--------------------------------------------------------
 
 
-
 /*----------------------------------------------------------
 *   INTERNAL FUNCTIONS
 *///--------------------------------------------------------
@@ -29,7 +28,7 @@ void SceneTwo_OnStart(void)
     SetSpritesEnabled(0x00U);
     SetScreenSplit(VIC_CHAR_TOP_LINE);
 
-    FillScreen(0x00U, C64_MCWHITE);
+    FillScreen(0x00U, C64_MCWHITE, ENTIRE_SCREEN);
     DrawC64String("WOOOOOO SPOOKY SECOND SCENE.", C64_MCWHITE, 5, 12, 30, 1);
 
     SetVICCharsEnabled(true);
@@ -39,7 +38,10 @@ void SceneTwo_OnStart(void)
 
 void SceneTwo_OnUpdate(void)
 {
-    // Do nothing for now, until menu is implemented.
+    if (GetC64KeyDown(C64_KEY_SPACE))
+    {
+        RequestC64Exit();
+    }
 }
 
 void SceneTwo_OnPostRender(void)

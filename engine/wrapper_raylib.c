@@ -358,7 +358,7 @@ void OnPlatformStart(void)
     }
 
     // Enforce clearing the screen for VICE's random noise emulation, and real hardware RAM warmups.
-    FillScreen(0x00U, 0x00U);
+    FillScreen(0x00U, 0x00U, ENTIRE_SCREEN);
 
     SetTargetFPS(50);
 
@@ -419,10 +419,10 @@ void OnPlatformClose(void)
 *   FUNCTION IMPLEMENTATION FOR ENGINE
 *///--------------------------------------------------------
 
-void FillScreen(const char ch, const uint8_t color)
+void FillScreen(const char ch, const uint8_t color, const uint16_t untilPosition)
 {
-    memset(vicRam, ch, 1000);
-    memset(vicColorRam, color, 1000);
+    memset(vicRam, ch, untilPosition);
+    memset(vicColorRam, color, untilPosition);
 }
 
 void SetScreenSplit(uint8_t line)
@@ -464,7 +464,7 @@ void SetSpritesEnabled(const uint8_t enableMask)
     }
 }
 
-void UpdateSprite(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color)
+void UpdateSpriteRegisters(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color)
 {
     vicRam[frontScreenStart + SCREEN_SPRITE_START + slot] = pointer;
     spriteRenderRegisters[slot].x = x;

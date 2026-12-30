@@ -10,13 +10,34 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+/*----------------------------------------------------------
+*   OPTIONS
+*///--------------------------------------------------------
+
+// The max value is also a replacement for "return 0 on error/select all."
+#define MAX_TASKS   32
+// How much data is in a task's temporary memory.
+#define TASK_DATA_LENGTH      4
+// Maybe for sprite multiplexing in the future...
+#define MAX_SPRITES 8
+
+
+
+/*----------------------------------------------------------
+*   DEFINES
+*///--------------------------------------------------------
+
 #define MENU_CHAR             0x4800U
 #define PLAYFIELD_CHAR        0x5000U
 #define SCREEN_SPRITE_START   0x03f8U
+
 #define VIC_CHAR_TOP_LINE     51
 #define VIC_CHAR_BOTTOM_LINE  250
 // WARNING: Use VIC_CHAR_BOTTOM_LINE if you're trying to fill the entire screen with Playfield instead, or it will deadlock!
 #define VIC_CHAR_END_FRAME_LINE 251
+
+// Used by FillScreen to do everything, not just a playfield section.
+#define ENTIRE_SCREEN         1000
 
 #define C64_BLACK             0x00
 #define C64_WHITE             0x01
@@ -44,11 +65,11 @@
 #define C64_MCBLUE            0x0E
 #define C64_MCYELLOW          0x0F
 
-// Indicates that the max value is actually a trigger to search for the next available task slot instead of a specific one.
-// NOTE: This will also set max tasks.
-#define MAX_TASKS   32
-// How much data is in a task's temporary memory.
-#define TASK_DATA_LENGTH      4
+
+
+/*----------------------------------------------------------
+*   Typedefs
+*///--------------------------------------------------------
 
 // The only keycodes we needed for Woodsman.  Add more if you need more.
 typedef enum {
@@ -81,12 +102,51 @@ typedef TaskReadyFn* TaskReadyCallback;
 typedef TaskMethodFn* TaskMethodCallback;
 typedef TaskTransitionFn* TaskTransitionCallback;
 
-// NOTE: Because Raylib has no interrupt callbacks during file loading (no async), we don't support IRQ loading screens.
+// Make it known your intention is a fixed point value compatible with sprite positions in the VIC.
+typedef int16_t Fraction196;
 
-// Play SID music.  DOES NOT SUPPORT HEADERS, PLEASE EXPORT AS PRG.
-void PlaySong(const uint16_t addr);
-// Stop music and SFX during loading.
-void StopSID(void);
+#define FRAC196_SHIFT 6
+#define FRAC196_MASK  0x3F
+
+#define INT_TO_FRAC196(x)   ((Fraction196)((int16_t)(x) << FRAC196_SHIFT))
+#define FRAC196_TO_INT(x)   ((int16_t)((x) >> FRAC196_SHIFT))
+// Pretty much only used for feeding hardware registers.
+#define FRAC196_TO_UINT(x) ((uint16_t)((uint16_t)(x) >> FRAC196_SHIFT))
+
+
+/*----------------------------------------------------------
+*   Shared API Functions
+*///--------------------------------------------------------
+
+/* 
+* Build a Fraction196 from whole pixels and a 6-bit fraction (0..63).
+* Positive: whole + frac/64. Negative: -(abs_whole + frac/64) via two's complement. 
+*/
+Fraction196 CreateFraction196(const int16_t whole, const uint8_t frac);
+
+// NOTE: The API has massively changed here.  It is no longer permitted to set the registers directly, use the built in API instead.
+// It's designed this way so you don't have to worry about accessing the Struct of Arrays yourself, which is an unusual pattern for newer C devs.
+
+// Get sprite velocity in Fraction196.  Useful for acceleration or deceleration, or physics checks.
+Fraction196 GetSpriteVelocityX(const uint8_t slot);
+// Get sprite velocity in Fraction196.  Useful for acceleration or deceleration, or physics checks.
+Fraction196 GetSpriteVelocityY(const uint8_t slot);
+// Get sprite position in Fraction196.  Useful for physics checks.
+Fraction196 GetSpritePositionX(const uint8_t slot);
+// Get sprite position in Fraction196.  Useful for physics checks.
+Fraction196 GetSpritePositionY(const uint8_t slot);
+// Move a sprite smoothly using Fraction196.  Split between X and Y for optimization and convenience.
+void SetSpriteVelocityX(const uint8_t slot, const Fraction196 xSpeed);
+// Move a sprite smoothly using Fraction196.  Split between X and Y for optimization and convenience.
+void SetSpriteVelocityY(const uint8_t slot, const Fraction196 ySpeed);
+// Set a sprite's position.  Split between X and Y for optimization and convenience.
+void SetSpritePositionX(const uint8_t slot, const Fraction196 x);
+// Set a sprite's position.  Split between X and Y for optimization and convenience.
+void SetSpritePositionY(const uint8_t slot, const Fraction196 y);
+// Set the sprite visual on a sprite.
+void SetSpritePointer(const uint8_t slot, const uint8_t pointer);
+// Set the colour on a sprite. 
+void SetSpriteColor(const uint8_t slot, const uint8_t color);
 
 /*
 * Get the next available task ID.  Useful for calling the template ready and transition functions.  
@@ -112,7 +172,7 @@ uint8_t GetNextTaskSlot(void);
 *
 * NOTE: Tasks are guaranteed not to tick until the next frame after they're spawned.  So tasks spawning tasks never causes immediate tick.
 */
-void PlaceTask(uint8_t taskID, TaskReadyCallback ready, TaskMethodCallback method, TaskTransitionCallback transition);
+void PlaceTask(const uint8_t taskID, TaskReadyCallback ready, TaskMethodCallback method, TaskTransitionCallback transition);
 /*
 * Forget about the current task and shrink the pool.  Useful on self destructs for transitions (such as for one-and-done tasks).
 * If you pass MAX_TASKS into TaskID, it will completely empty the pool instead.
@@ -126,8 +186,29 @@ void DestroyTask(const uint8_t taskID);
 */ 
 void SetTaskData(const uint8_t taskID, const uint8_t value, const uint8_t index);
 
+
+
+
+
+/*----------------------------------------------------------
+*   Wrapper API Functions
+*///--------------------------------------------------------
+
+
+// Play SID music.  DOES NOT SUPPORT HEADERS, PLEASE EXPORT AS PRG.
+void PlaySong(const uint16_t addr);
+// Stop music and SFX during loading.
+void StopSID(void);
+
+// Sets specifically the VIC Sprite Enable register, which only supports up to 8 slots.  That includes Raylib's emulated sprites.
+void SetSpritesEnabled(const uint8_t enableMask);
+// Used to restore the state after a load or save.
+uint8_t GetSpritesEnabled(void);
+
 // Turn on and off visible viewport
 void SetVICCharsEnabled(bool on);
+
+// NOTE: Because Raylib has no interrupt callbacks during file loading (no async), we don't support IRQ loading screens.
 
 /*
 * Load a crunched file straight into C64 memory.  ONLY ASSETS.
@@ -164,20 +245,6 @@ void ReadSaveMemory(uint8_t* dataOut, const size_t length, const uint16_t startI
 */ 
 void SetScreenSplit(const uint8_t line);
 
-/* 
-* Write directly to sprite registers, automatically splitting 9-bit coordinates etc.  
-* Needed as wrapped just in case we multiplex with Raylib for accurate artifacting.
-* All sprites are on by default.  If you want sprites off, either Poke, or point to an empty slot.
-* You can manually control when sprites incur changes with this.  Saving performance the less updates you do.
-* Slot starts at 0.  There is no point in splitting off updates between x and y, 
-* because it would waste time to check if there's a difference between them.  Same with colour.
-*/
-void UpdateSprite(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color);
-// Sets specifically the VIC Sprite Enable register, which only supports up to 8 slots.  That includes Raylib's emulated sprites.
-void SetSpritesEnabled(const uint8_t enableMask);
-// Used to restore the state after a load or save.
-uint8_t GetSpritesEnabled(void);
-
 // Simple.  Lets you regain one extra colour versus the seasonal ground.  Kept separate so it swaps on the raster IRQ.
 void SetMenuMulticolors(const uint8_t backgroundColor, const uint8_t multiColor1, const uint8_t multiColor2);
 // Simple.  Combined with background because most of the time, you're going to update all of them to change day/night cycles or seasons.
@@ -213,8 +280,8 @@ uint8_t GetChar(const uint8_t x, const uint8_t y);
 // Get a color on the COLOR RAM.  Useful for rarity detection (shiny metals etc).  Named C64 to avoid Raylib name.
 uint8_t GetC64Color(const uint8_t x, const uint8_t y);
 
-// Mostly used internally, but helpful to clear everything as quick as possible.
-void FillScreen(const char ch, const uint8_t color);
+// Mostly used internally, but helpful to clear everything in the playfield as quick as possible.  Use ENTIRE_SCREEN to do the entire screen.
+void FillScreen(const char ch, const uint8_t color, const uint16_t untilPosition);
 
 /*
  * Draw a string using maximum coordinate constraints.
@@ -269,6 +336,12 @@ void SwitchScene(void (*start)(void), void (*update)(void), void (*postRender)(v
 
 // Wait until the end of frame.  Changes per platform since C64 drawing is asynchronous.
 void HaltUntilEndOfFrame(void);
+
+
+
+/*----------------------------------------------------------
+*   Built-in Task Callbacks
+*///--------------------------------------------------------
 
 // Common ready.  Pass into ready of QueueTask().
 TaskReadyCallback WaitForFrames(const uint8_t taskID, const uint16_t frames);

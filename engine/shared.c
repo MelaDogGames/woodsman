@@ -15,14 +15,19 @@ extern void OnPlatformDraw(void);
 extern void OnPlatformClose(void);
 extern bool ShouldGameClose(void);
 
-
+/* 
+* Write directly to sprite registers, automatically splitting 9-bit coordinates etc.  
+* Needed as wrapped just in case we multiplex with Raylib for accurate artifacting.
+* All sprites are on by default.  If you want sprites off, either Poke, or point to an empty slot.
+* You can manually control when sprites incur changes with this.  Saving performance the less updates you do.
+* Slot starts at 0.  There is no point in splitting off updates between x and y, 
+* because it would waste time to check if there's a difference between them.  Same with colour.
+*/
+extern void UpdateSpriteRegisters(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color);
 
 /*----------------------------------------------------------
 *   INTERNAL DEFINES
 *///--------------------------------------------------------
-
-// Maybe for sprite multiplexing in the future...
-#define MAX_SPRITES 8
 
 typedef struct
 {
@@ -33,6 +38,16 @@ typedef struct
     uint8_t data[MAX_TASKS][TASK_DATA_LENGTH];
     bool destroyDeferred[MAX_TASKS];
 } TaskPool;
+
+typedef struct
+{
+    Fraction196 x[MAX_SPRITES];
+    Fraction196 y[MAX_SPRITES];
+    Fraction196 xSpeed[MAX_SPRITES];
+    Fraction196 ySpeed[MAX_SPRITES];
+    uint8_t pointer[MAX_SPRITES];
+    uint8_t color[MAX_SPRITES];
+} SmoothSprites;
 
 
 
@@ -50,6 +65,8 @@ static void (*onSceneStart)() = NULL;
 static void (*onSceneUpdate)() = NULL;
 static void (*onScenePostRender)() = NULL;
 static void (*onSceneCleanup)() = NULL;
+
+static SmoothSprites smoothSprites = {0};
 
 
 
@@ -139,11 +156,135 @@ static void UpdateTasks(void)
     }
 }
 
+void UpdateSpriteMovements(void)
+{
+    for (uint8_t i = 0; i < MAX_SPRITES; i++)
+    {
+        // Internally they're just signed int16_t.  
+        // No use unpacking to address them because the 6502 adder needs them next to each other as is.
+        // Thanks to LLVM-MOS, this gets all the assumptions needed for LTO.
+        smoothSprites.x[i] += smoothSprites.xSpeed[i];
+        smoothSprites.y[i] += smoothSprites.ySpeed[i];
+    }
+}
+
+void UpdateSprites(void)
+{
+    for (uint8_t i = 0; i < MAX_SPRITES; i++)
+    {
+        // 9 bit X, no 6-bit fraction nor negative sign. Gets split later inside UpdateSpriteRegisters
+        uint16_t x = FRAC196_TO_UINT(smoothSprites.x[i]) & 0x1ffU;
+        // 8 bit Y, no 6-bit fraction nor negative sign.
+        uint8_t y = (uint8_t)(FRAC196_TO_UINT(smoothSprites.y[i]) & 0xffU);
+        UpdateSpriteRegisters(i, smoothSprites.pointer[i], x, y, smoothSprites.color[i]);
+    }
+}
+
 
 
 /*----------------------------------------------------------
 *   FUNCTION IMPLEMENTATION FOR ENGINE
 *///--------------------------------------------------------
+
+int main(void)
+{
+    // Linked with extern depending on platform
+    OnPlatformStart();
+
+    // CALLBACK
+    OnGameStart();
+
+    // A good programmer has the first scene loaded in OnGameStart.
+    // Linked with extern depending on the platform
+    while (!ShouldGameClose())
+    {
+        // We always want new tasks to start next frame, not immediately.
+        UpdateTasks();
+
+        // CALLBACK
+        onSceneUpdate();
+
+        // Sprite velocity changes have finished.  Update them now.
+        UpdateSpriteMovements();
+
+        // Linked with extern depending on the platform
+        OnPlatformDraw();
+
+        // The screen has finished drawing the previous sprite positions.  Draw them now.
+        UpdateSprites();
+
+        // CALLBACK
+        onScenePostRender();
+    }
+
+    // Immediately cleanup.
+    onSceneCleanup();
+
+    // CALLBACK
+    OnGameCleanup();
+
+    // Linked with extern depending on the platform
+    OnPlatformClose();
+
+    // NOTE: C64 does not reach here, instead it jumps to loader.s LoaderReset
+    return 0;
+}
+
+Fraction196 CreateFraction196(const int16_t whole, const uint8_t frac)
+{
+    const int16_t maskedFrac = (int16_t)(frac & FRAC196_MASK);
+    return (Fraction196)((whole << FRAC196_SHIFT) + ((whole < 0) ? -maskedFrac : maskedFrac));
+}
+
+Fraction196 GetSpriteVelocityX(const uint8_t slot)
+{
+    return smoothSprites.xSpeed[slot];
+}
+
+Fraction196 GetSpriteVelocityY(const uint8_t slot)
+{
+    return smoothSprites.ySpeed[slot];
+}
+
+Fraction196 GetSpritePositionX(const uint8_t slot)
+{
+    return smoothSprites.x[slot];
+}
+
+Fraction196 GetSpritePositionY(const uint8_t slot)
+{
+    return smoothSprites.y[slot];
+}
+
+void SetSpriteVelocityX(const uint8_t slot, const Fraction196 xSpeed)
+{
+    smoothSprites.xSpeed[slot] = xSpeed;
+}
+
+void SetSpriteVelocityY(const uint8_t slot, const Fraction196 ySpeed)
+{
+    smoothSprites.ySpeed[slot] = ySpeed;
+}
+
+void SetSpritePositionX(const uint8_t slot, const Fraction196 x)
+{
+    smoothSprites.x[slot] = x;
+}
+
+void SetSpritePositionY(const uint8_t slot, const Fraction196 y)
+{
+    smoothSprites.y[slot] = y;
+}
+
+void SetSpritePointer(const uint8_t slot, const uint8_t pointer)
+{
+    smoothSprites.pointer[slot] = pointer;
+}
+
+void SetSpriteColor(const uint8_t slot, const uint8_t color)
+{
+    smoothSprites.color[slot] = color;
+}
 
 void SwitchScene(void (*start)(void), void (*update)(void), void (*postRender)(void), void (*cleanup)(void))
 {
@@ -170,44 +311,6 @@ void SwitchScene(void (*start)(void), void (*update)(void), void (*postRender)(v
     onSceneStart();
 }
 
-int main(void)
-{
-    // Linked with extern depending on platform
-    OnPlatformStart();
-
-    // CALLBACK
-    OnGameStart();
-
-    // A good programmer has the first scene loaded in OnGameStart.
-    // Linked with extern depending on the platform
-    while (!ShouldGameClose())
-    {
-        // We always want new tasks to start next frame, not immediately.
-        UpdateTasks();
-
-        // CALLBACK
-        onSceneUpdate();
-
-        // Linked with extern depending on the platform
-        OnPlatformDraw();
-
-        // CALLBACK
-        onScenePostRender();
-    }
-
-    // Immediately cleanup.
-    onSceneCleanup();
-
-    // CALLBACK
-    OnGameCleanup();
-
-    // Linked with extern depending on the platform
-    OnPlatformClose();
-
-    // NOTE: Doesn't get here on C64 probably, since it's supposed to jump to KERNAL Warm Start instead.
-    return 0;
-}
-
 uint8_t GetNextTaskSlot(void)
 {
     if (taskCount >= MAX_TASKS)
@@ -219,7 +322,7 @@ uint8_t GetNextTaskSlot(void)
 }
 
 // Usually, taskID is gotten from GetNextTaskSlot.
-void PlaceTask(uint8_t taskID, TaskReadyCallback ready, TaskMethodCallback method, TaskTransitionCallback transition)
+void PlaceTask(const uint8_t taskID, TaskReadyCallback ready, TaskMethodCallback method, TaskTransitionCallback transition)
 {
     taskPool.onReady[taskID] = ready;
     taskPool.onMethod[taskID] = method;

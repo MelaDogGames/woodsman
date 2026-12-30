@@ -33,13 +33,10 @@ LoaderStart:
 ;-----------------------------------------------
 
     ; Parse the 4 ASCII digits at $0806..$0809 into a 16-bit address at $FB/$FC
-    lda #$00
-    sta $FB         ; Target address low byte
-    sta $FC         ; Target address high byte
     ldx #$00        ; Index into ASCII digits ($0806,X)
 
 LoaderParseLoop:
-    lda $0806,x     ; Read ASCII character
+    lda LoaderBASICstubsys,x     ; Read ASCII character
     beq LoaderDoneParse  ; Stop if null terminator reached (handles 4 or 5 digits)
     cmp #$30        ; Check if >= '0'
     bcc LoaderDoneParse
@@ -50,53 +47,92 @@ LoaderParseLoop:
     pha             ; Save digit on stack
 
     ; Multiply current 16-bit result ($FB/$FC) by 10: (val * 8) + (val * 2)
-    asl $FB
-    rol $FC         ; val * 2
-    lda $FB
+    asl LoaderDoneParse + 1
+    rol LoaderDoneParse + 2         ; val * 2
+    lda LoaderDoneParse + 1
     sta $FD
-    lda $FC
+    lda LoaderDoneParse + 2
     sta $FE         ; Save (val * 2) in $FD/$FE
 
-    asl $FB
-    rol $FC         ; val * 4
-    asl $FB
-    rol $FC         ; val * 8
+    asl LoaderDoneParse + 1
+    rol LoaderDoneParse + 2         ; val * 4
+    asl LoaderDoneParse + 1
+    rol LoaderDoneParse + 2         ; val * 8
 
     clc
-    lda $FB
+    lda LoaderDoneParse + 1
     adc $FD
-    sta $FB
-    lda $FC
+    sta LoaderDoneParse + 1
+    lda LoaderDoneParse + 2
     adc $FE
-    sta $FC         ; $FB/$FC is now (val * 10)
+    sta LoaderDoneParse + 2         ; $FB/$FC is now (val * 10)
 
     ; Add the new digit
     pla
     clc
-    adc $FB
-    sta $FB
+    adc LoaderDoneParse + 1
+    sta LoaderDoneParse + 1
     bcc LoaderNextDigit
-    inc $FC
+    inc LoaderDoneParse + 2
 
 LoaderNextDigit:
     inx
     bne LoaderParseLoop
 
+; We need to be able to return here after main() exits in C so....
 LoaderDoneParse:
-    jmp ($FB)       ; Jump directly to the llvm-mos _start entry point!
+    ; Self modified!
+    jsr $0000       ; Jump directly to the llvm-mos _start entry point!
 
+LoaderReset:
+    ; We need a full reset.
+    sei
+    ldx #$ff
+    txs                 ; Reset hardware stack pointer
+
+    ; Disable VIC-II and CIA interrupts
+    lda #$00
+    sta LoaderVICIRQCtrl
+    lda #$ff
+    sta LoaderVICIRQStatus
+    lda #$7f
+    sta LoaderCIA1IRQ
+    sta LoaderCIA2NMI 
+    lda LoaderCIA1IRQ   ; Acknowledge pending CIA1 IRQs
+    lda LoaderCIA2NMI   ; Acknowledge pending CIA2 NMIs
+
+    ; Restore default C64 memory map (BASIC + KERNAL + I/O mapped in)
+    lda #$2f
+    sta LoaderProcessorPDir
+    lda #$37
+    sta LoaderProcessorPort
+
+    ; If running from RAM (not an active cartridge), ensure no stale CBM80 signature
+    lda #$00
+    sta LoaderCartSignature
+
+    ; The user cannot restart the game without loading again.
+    jmp LoaderKERNALreset
 
 ; For printing the loading string immediately.
 LoaderLoadingString: dc.b "------------> LOADING GAME...", 13, 0
 LoaderFileName        = $02           ; The file name is literally 02
 LoaderFileStart       = $07ff         ; load at BASIC beginning
 
+LoaderBASICstubsys    = $0806
 LoaderBASICrun        = $a871
 LoaderBASICprint      = $ab1e
 LoaderKERNALreset     = $fce2
 
+LoaderCIA1IRQ         = $dc0d
+LoaderCIA2NMI         = $dd0d
+LoaderCartSignature   = $8004
+LoaderVICIRQCtrl      = $d01a
+LoaderVICIRQStatus    = $d019
+
 LoaderKERNALandBASIC  = $37           ; For $01
 LoaderProcessorPort   = $01
+LoaderProcessorPDir   = $00
 
 ; And now we include the loader itself so it's resident here.
     include "../c64loader/config.s"
@@ -108,5 +144,6 @@ LoaderProcessorPort   = $01
     align 256
 depackBuffer:   ds.b 256
 
+; Used later by the swap buffer routines in wrapper_c64.c
     align 256
 COLOR_BACK:

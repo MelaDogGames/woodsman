@@ -68,9 +68,10 @@ and thus is not a platforming or shooter engine that needs the scrolling.
 - [x] Char Image I/O with Swaps
 - [x] Task Pool
 - [x] Scenes
-- [ ] Menus
-- [ ] Smooth Sprite Motion (8.8 Fractions)
+- [x] Smooth Sprite Motion (1.9.6 Fractions)
+- [ ] Num To String
 - [ ] AABB Collision
+- [ ] Menus
 
 ## (Not planned)
 - [ ] Indexed Map Rendering

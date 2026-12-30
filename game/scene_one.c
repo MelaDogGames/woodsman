@@ -2,6 +2,9 @@
 #include "scene_one.h"
 #include "scene_two.h"
 
+// print conversions.
+#include <stdio.h>
+
 /*----------------------------------------------------------
 *   INTERNAL DEFINES
 *///--------------------------------------------------------
@@ -23,32 +26,11 @@ const unsigned char tile_rock_chars[]={
 const unsigned char tile_rock_colors[]={
 0x08,0x08,0x09,0x09,0x09,0x09,0x09,0x09,0x09};
 
-// Struct of Arrays style, for optimization on 6502.  More important than cache hits are on x86/ARM.
-typedef struct
-{
-    uint16_t x[8];
-    uint8_t y[8];
-    int8_t xd[8];  // Speed in pixels per frame.  A real game would use fixed point.
-    int8_t yd[8];  // Speed in pixels per frame.  A real game would use fixed point.
-    uint8_t p[8];
-    uint8_t c[8];
-} Sprites;
-
 
 
 /*----------------------------------------------------------
 *   INTERNAL VARIABLES
 *///--------------------------------------------------------
-
-// Sprites stay in bounds between (24, 50) and (320, 229)
-Sprites sprites = {
-    .x = { 24, 48, 72, 96, 120, 144, 168, 192 },
-    .y = { 50, 60, 70, 80, 90, 100, 110, 120 },
-    .xd = { 0, 0, 0, 0, 0, 0, 0, 0 },
-    .yd = { 0, 0, 0, 0, 0, 0, 0, 0 },
-    .p = { 0xf0U, 0xf1U, 0xf2U, 0xf3U, 0xf4U, 0xf5U, 0xf6U, 0xf7U  },
-    .c = { C64_BLUE, C64_BLUE, C64_BLUE, C64_BLUE, C64_BLUE, C64_BLUE, C64_BLUE, C64_BLUE }
-};
 
 
 
@@ -70,11 +52,11 @@ void RandomizeSpriteSpeeds(void)
 {
     for (uint8_t i = 0; i < 8; i++)
     {
-        while ((sprites.xd[i] == 0) || (sprites.yd[i] == 0))
-        {
-            sprites.xd[i] = GetRandom8Bit() & 3;
-            sprites.yd[i] = GetRandom8Bit() & 3;
-        }
+        // Randomness is not entirely true random, should be near impossible to see a completely zeroed velocity.
+        // Velocity between 0 and 3 pixels/frame.
+        // One 8-bit random value directly covers 0..255 (0.0 to 3 and 63/64 px/frame).
+        SetSpriteVelocityX(i, (Fraction196)GetRandom8Bit());
+        SetSpriteVelocityY(i, (Fraction196)GetRandom8Bit());
     }
 }
 
@@ -84,10 +66,28 @@ void SaveSprites(void)
 
     // When writing manually like this, it must be in the same order as load.
     // We don't need to save colour or pointer updates.
-    WriteSaveMemory((uint8_t*)sprites.x, sizeof(sprites.x), 0);
-    WriteSaveMemory(sprites.y, sizeof(sprites.y), sizeof(sprites.x));
-    WriteSaveMemory((uint8_t*)sprites.xd, sizeof(sprites.xd), sizeof(sprites.x) + sizeof(sprites.y));
-    WriteSaveMemory((uint8_t*)sprites.yd, sizeof(sprites.yd), sizeof(sprites.x) + sizeof(sprites.y) + sizeof(sprites.xd));
+    uint16_t offset = 0;
+    for (uint8_t i = 0; i < MAX_SPRITES; i++)
+    {
+        Fraction196 val;
+
+        val = GetSpritePositionX(i);
+        WriteSaveMemory((uint8_t*)&val, sizeof(Fraction196), offset);
+        offset += sizeof(Fraction196);
+
+        val = GetSpritePositionY(i);
+        WriteSaveMemory((uint8_t*)&val, sizeof(Fraction196), offset);
+        offset += sizeof(Fraction196);
+
+        val = GetSpriteVelocityX(i);
+        WriteSaveMemory((uint8_t*)&val, sizeof(Fraction196), offset);
+        offset += sizeof(Fraction196);
+
+        val = GetSpriteVelocityY(i);
+        WriteSaveMemory((uint8_t*)&val, sizeof(Fraction196), offset);
+        offset += sizeof(Fraction196);
+    }
+    
 
     SaveSlot(0);
 
@@ -102,13 +102,27 @@ void LoadSprites(void)
 
     LoadSlot(0);
 
-    // When reading back manually like this, it must be in the same order as save.
-    // NOTE: usually, developers will just save entire structs.  Instead of ripping it apart like this.
-    // We demonstrate how to rip it apart with the indexes, just in case.
-    ReadSaveMemory((uint8_t*)sprites.x, sizeof(sprites.x), 0);
-    ReadSaveMemory(sprites.y, sizeof(sprites.y), sizeof(sprites.x));
-    ReadSaveMemory((uint8_t*)sprites.xd, sizeof(sprites.xd), sizeof(sprites.x) + sizeof(sprites.y));
-    ReadSaveMemory((uint8_t*)sprites.yd, sizeof(sprites.yd), sizeof(sprites.x) + sizeof(sprites.y) + sizeof(sprites.xd));
+    uint16_t offset = 0;
+    for (uint8_t i = 0; i < MAX_SPRITES; i++)
+    {
+        Fraction196 val;
+
+        ReadSaveMemory((uint8_t*)&val, sizeof(Fraction196), offset);
+        SetSpritePositionX(i, val);
+        offset += sizeof(Fraction196);
+
+        ReadSaveMemory((uint8_t*)&val, sizeof(Fraction196), offset);
+        SetSpritePositionY(i, val);
+        offset += sizeof(Fraction196);
+
+        ReadSaveMemory((uint8_t*)&val, sizeof(Fraction196), offset);
+        SetSpriteVelocityX(i, val);
+        offset += sizeof(Fraction196);
+
+        ReadSaveMemory((uint8_t*)&val, sizeof(Fraction196), offset);
+        SetSpriteVelocityY(i, val);
+        offset += sizeof(Fraction196);
+    }
 
     // Stops sprites showing up in the old position for a frame.
     const uint8_t taskID = GetNextTaskSlot();
@@ -143,6 +157,13 @@ void SceneOne_OnStart(void)
     RandomizeSpriteSpeeds();
     SetVICCharsEnabled(true);
 
+    for (uint8_t i = 0; i < 8; i++)
+    {
+        SetSpritePointer(i, 0xf8U + i);
+        SetSpritePositionX(i, CreateFraction196(150, 0));
+        SetSpritePositionY(i, CreateFraction196(150, 0));
+    }
+
     // Stops sprites showing up in the old position for a partial frame.
     const uint8_t taskID = GetNextTaskSlot();
     PlaceTask(taskID, WaitForFrames(taskID, 1), &ReenableSprites, AlwaysEndSelf());
@@ -154,8 +175,8 @@ void SceneOne_OnUpdate(void)
     // Inspired by Raylib's Bunnymark.  Fires before update.
     if (GetC64KeyDown(C64_KEY_SPACE))
     {
-        // Make it disappear by using clearscreen.
-        FillScreen(0x00U, C64_MCWHITE);
+        // Make the random rocks and trees disappear only, not the menu text.
+        FillScreen(0x00U, C64_MCWHITE, 18 * 40);
     }
 
     if (GetStickDown(C64_JOY_UP))
@@ -175,37 +196,48 @@ void SceneOne_OnUpdate(void)
         SwitchScene(&SceneTwo_OnStart, &SceneTwo_OnUpdate, &SceneTwo_OnPostRender, &SceneTwo_OnCleanup);
     }
 
-    // You usually won't want to actually change the sprite rendering until later.
-    // So instead we just do the motion code in here.
     // NOTE: They disappear if you LoadSprites first before generating with SaveSprites.
-    for (uint8_t i = 0; i < 8; i++)
+    for (uint8_t i = 0; i < MAX_SPRITES; i++)
     {
-        sprites.x[i] += sprites.xd[i];
-        sprites.y[i] += sprites.yd[i];
+        // PAL visible screen starts at X = 24, Y = 50 (320 x 200 inner area).
+        // Standard sprites are 24 x 21 px, so right edge is 24 + 320 - 24 = 320.
+        const Fraction196 leftBound   = CreateFraction196(24, 0);
+        const Fraction196 rightBound  = CreateFraction196(320, 0);
+        const Fraction196 topBound    = CreateFraction196(50, 0);
+        const Fraction196 bottomBound = CreateFraction196(SPRITE_BOTTOM_BOUNDARY, 0); 
 
-        // On PAL the screen is 384 x 272, positioned 24 pixels right, 50 scanlines down
-        if ((sprites.x[i] <= 24) || (sprites.x[i] >= 320))
+        Fraction196 x = GetSpritePositionX(i);
+        Fraction196 y = GetSpritePositionY(i);
+        Fraction196 xSpeed = GetSpriteVelocityX(i);
+        Fraction196 ySpeed = GetSpriteVelocityY(i);
+
+        if (x <= leftBound)
         {
-            sprites.xd[i] = -sprites.xd[i];
-            sprites.x[i] += sprites.xd[i];
+            SetSpritePositionX(i, leftBound);
+            SetSpriteVelocityX(i, -xSpeed);
         }
-        if ((sprites.y[i] <= 50) || (sprites.y[i] >= SPRITE_BOTTOM_BOUNDARY))
+        else if (x >= rightBound)
         {
-            sprites.yd[i] = -sprites.yd[i];
-            sprites.y[i] += sprites.yd[i];
+            SetSpritePositionX(i, rightBound);
+            SetSpriteVelocityX(i, -xSpeed);
+        }
+
+        if (y <= topBound)
+        {
+            SetSpritePositionY(i, topBound);
+            SetSpriteVelocityY(i, -ySpeed);
+        }
+        else if (y >= bottomBound)
+        {
+            SetSpritePositionY(i, bottomBound);
+            SetSpriteVelocityY(i, -ySpeed);
         }
     }
 }
 
 void SceneOne_OnPostRender(void)
 {
-    // Demonstrating that usually you don't want to update sprites until the very end of the frame.
-    for (uint8_t i = 0; i < 8; i++)
-    {
-        // Specifically the VIC register, not the motion code.
-        UpdateSprite(i, sprites.p[i], sprites.x[i], sprites.y[i], sprites.c[i]);
-    }
-
+    // NOTE: Sprites will get updated BEFORE PostRender.
     const uint8_t randomX = GetRandom8Bit() & 31;
     const uint8_t randomY = GetRandom8Bit() & 15;
     const uint8_t randomT = GetRandom8Bit() & 1;
@@ -229,7 +261,6 @@ void SceneOne_OnPostRender(void)
 
     // Bring back the zeroed memory from swap to delete the "you can't see me!" text.
     RestoreCharImage(12, 24, 20, 1);
-    
 }
 
 void SceneOne_OnCleanup(void)

@@ -227,7 +227,7 @@ void OnPlatformStart(void)
     VIC.spr_mcolor = 0xffU;
 
     // Enforce clearing the screen for VICE's random noise emulation, and real hardware RAM warmups.
-    FillScreen(0x00U, 0x00U);
+    FillScreen(0x00U, 0x00U, ENTIRE_SCREEN);
 
     // Generate a fresh random seed by using CIA1's 10th of a second since live as MSB, and VIC Raster Line as LSB.
     uint16_t seed = ((uint16_t)CIA1.ta_lo) | VIC.rasterline;
@@ -254,21 +254,15 @@ void OnPlatformDraw(void)
 
 // Not static, linked with extern to shared.c
 void OnPlatformClose(void)
-{
-    SEI();
-
-    // Let BASIC reenable it after warm restart.
-    SetVICCharsEnabled(false);
-    SetSpritesEnabled(0x00U);
-
-    POKE(CPU_PORT, KERNAL_BASIC_ON);
-    CLI();
-
-    // Clear BASIC's screen so it doesn't flash garbage.
+{    // Clear BASIC's screen so it doesn't flash garbage.
     memset((uint8_t*)0x0400U, 0, 1024);
 
-    // Now go KERNAL RESET.  Never come back.
-    __asm__ volatile ("jmp $fce2");
+    // Now go KERNAL RESET.
+    asm volatile (
+        "jsr %[fn]"
+        : // No constraints
+        : [fn] "i"(LoaderReset)
+    );
 }
 
 
@@ -277,10 +271,10 @@ void OnPlatformClose(void)
 *   FUNCTION IMPLEMENTATION FOR ENGINE
 *///--------------------------------------------------------
 
-void FillScreen(const char ch, const uint8_t color)
+void FillScreen(const char ch, const uint8_t color, const uint16_t untilPosition)
 {
-    memset((uint8_t*)SCREEN_FRONT, ch, 1000);
-    memset((uint8_t*)COLOR_FRONT, color, 1000);
+    memset((uint8_t*)SCREEN_FRONT, ch, untilPosition);
+    memset((uint8_t*)COLOR_FRONT, color, untilPosition);
 }
 
 void SetVICCharsEnabled(bool on)
@@ -336,7 +330,7 @@ uint8_t GetSpritesEnabled(void)
     return VIC.spr_ena;
 }
 
-void UpdateSprite(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color)
+void UpdateSpriteRegisters(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color)
 {
     POKE(SCREEN_FRONT + SCREEN_SPRITE_START + (uint16_t)slot, pointer);
 

@@ -12,7 +12,7 @@ void OnGameStart(void)
     LoadAsset(0x10U, MENU_CHAR);
 
     // Fill COLOR RAM with white so that char rom 2 shows up.
-    FillScreen(0x00U, C64_MCWHITE);
+    FillScreen(0x00U, C64_MCWHITE, ENTIRE_SCREEN);
 
     SwitchScene(&SceneOne_OnStart, &SceneOne_OnUpdate, &SceneOne_OnPostRender, &SceneOne_OnCleanup);
 
