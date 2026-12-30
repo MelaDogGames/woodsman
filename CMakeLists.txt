@@ -96,6 +96,12 @@ find_program(LLVM_MOS_CLANG
     NAMES mos-c64-clang.bat mos-c64-clang.exe mos-c64-clang
     REQUIRED
 )
+get_filename_component(LLVM_MOS_BIN_DIR "${LLVM_MOS_CLANG}" DIRECTORY)
+find_program(LLVM_NM
+    NAMES llvm-nm.exe llvm-nm
+    HINTS "${LLVM_MOS_BIN_DIR}"
+    REQUIRED
+)
 
 add_subdirectory("game")
 
@@ -119,6 +125,9 @@ list(TRANSFORM GAME_INC_FLAGS PREPEND -I)
 set(GAME_RAW_PRG "${STAGE_DIR}/game.prg")
 set(GAME_02_PRG  "${STAGE_DIR}/02.prg")
 
+set(C64_OUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/out_c64")
+file(MAKE_DIRECTORY "${C64_OUT_DIR}")
+
 # Compile game/main.c with llvm-mos 
 # Capping C stack at $BFFF below the $C000 loader
 # It also caps the ZP optimizations to 96 bytes.
@@ -133,6 +142,11 @@ add_custom_command(
             -T "${CMAKE_SOURCE_DIR}/game/link.ld"
             ${GAME_SRC}
             -o "${GAME_RAW_PRG}"
+    COMMAND "${CMAKE_COMMAND}"
+            -DLLVM_NM=${LLVM_NM}
+            -DELF_FILE=${GAME_RAW_PRG}.elf
+            -DOUT_FILE=${C64_OUT_DIR}/vice_debug_vectors.mon
+            -P "${CMAKE_SOURCE_DIR}/cmake/extract_vectors.cmake"
     DEPENDS ${GAME_SRC}
             "${CMAKE_SOURCE_DIR}/game/link.ld"
             "${STAGE_DIR}/loader.h"             # Generated at compile time by exporting assembly symbols.  Needs to wait.
@@ -200,9 +214,6 @@ add_dependencies(build_game exomizer_build)
 
 find_program(C1541_EXE NAMES c1541 REQUIRED)
 find_program(PETCAT_EXE NAMES petcat REQUIRED)
-
-set(C64_OUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/out_c64")
-file(MAKE_DIRECTORY "${C64_OUT_DIR}")
 
 # Input PRGs built by earlier targets (update if build_loader / game targets also output into C64_OUT_DIR)
 set(LOADER_PRG         "${STAGE_DIR}/loader.prg")
