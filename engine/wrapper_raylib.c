@@ -465,6 +465,16 @@ void SetSpritesEnabled(const uint8_t enableMask)
     }
 }
 
+uint8_t GetSpritesEnabled(void)
+{
+    uint8_t enableMask = 0;
+    for (uint8_t i = 0; i < 8; i++)
+    {
+        enableMask |= ((uint8_t)spriteRenderRegisters[i].enabled << i);
+    }
+    return enableMask;
+}
+
 void UpdateSpriteRegisters(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color)
 {
     vicRam[frontScreenStart + SCREEN_SPRITE_START + slot] = pointer;

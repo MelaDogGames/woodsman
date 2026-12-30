@@ -325,7 +325,7 @@ void StopSID(void);
 
 // Sets specifically the VIC Sprite Enable register, which only supports up to 8 slots.  That includes Raylib's emulated sprites.
 void SetSpritesEnabled(const uint8_t enableMask);
-// Used to restore the state after a load or save.
+// Used to restore the state after a load or save, or checking during sprite updates.
 uint8_t GetSpritesEnabled(void);
 
 // Turn on and off visible viewport

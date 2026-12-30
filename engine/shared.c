@@ -165,25 +165,37 @@ static void UpdateTasks(void)
 
 void UpdateSpriteMovements(void)
 {
-    for (uint8_t i = 0; i < MAX_SPRITES; i++)
+    uint8_t enabled = GetSpritesEnabled();
+    if (!enabled) return;
+
+    for (uint8_t i = 0; enabled; i++, enabled >>= 1)
     {
-        // Internally they're just signed int16_t.  
-        // No use unpacking to address them because the 6502 adder needs them next to each other as is.
-        // Thanks to LLVM-MOS, this gets all the assumptions needed for LTO.
-        smoothSprites.x[i] += smoothSprites.xSpeed[i];
-        smoothSprites.y[i] += smoothSprites.ySpeed[i];
+        if (enabled & 1)
+        {
+            // Internally they're just signed int16_t.  
+            // No use unpacking to address them because the 6502 adder needs them next to each other as is.
+            // Thanks to LLVM-MOS, this gets all the assumptions needed for LTO.
+            smoothSprites.x[i] += smoothSprites.xSpeed[i];
+            smoothSprites.y[i] += smoothSprites.ySpeed[i];
+        }
     }
 }
 
 void UpdateSprites(void)
 {
-    for (uint8_t i = 0; i < MAX_SPRITES; i++)
+    uint8_t enabled = GetSpritesEnabled();
+    if (!enabled) return;
+
+    for (uint8_t i = 0; enabled; i++, enabled >>= 1)
     {
-        // 9 bit X, no 6-bit fraction nor negative sign. Gets split later inside UpdateSpriteRegisters
-        uint16_t x = FRAC196_TO_UINT(smoothSprites.x[i]) & 0x1ffU;
-        // 8 bit Y, no 6-bit fraction nor negative sign.
-        uint8_t y = (uint8_t)(FRAC196_TO_UINT(smoothSprites.y[i]) & 0xffU);
-        UpdateSpriteRegisters(i, smoothSprites.pointer[i], x, y, smoothSprites.color[i]);
+        if (enabled & 1)
+        {
+            // 9 bit X, no 6-bit fraction nor negative sign. Gets split later inside UpdateSpriteRegisters
+            uint16_t x = FRAC196_TO_UINT(smoothSprites.x[i]) & 0x1ffU;
+            // 8 bit Y, no 6-bit fraction nor negative sign.
+            uint8_t y = (uint8_t)(FRAC196_TO_UINT(smoothSprites.y[i]) & 0xffU);
+            UpdateSpriteRegisters(i, smoothSprites.pointer[i], x, y, smoothSprites.color[i]);
+        }
     }
 }
 
