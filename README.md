@@ -50,30 +50,26 @@ This engine was designed for a relaxing, single screen experience,
 and thus is not a platforming or shooter engine that needs the scrolling.
 
 ## Cross Platform Wrapper Features
-- [x] Input
+- [x] Joystick and Keyboard
 - [x] Multicolor
 - [x] Sprites
-- [x] Random
+- [x] 8-bit Random Numbers
 - [x] Stable Raster
-- [x] Crunched Loading
-- [x] Char I/O 
-- [x] Char Temp Swap
-- [x] Save I/O
-- [x] Fastloading Saves
-- [x] Fastsaving Saves
-- [x] Screen splitting
-- [x] Toggle VIC
-- [x] Engine callbacks
+- [x] Crunched Asset Loading
+- [x] Char I/O with Swaps
+- [x] Fastloading Savegames
+- [x] Screen Splitting
 - [ ] SID PRG Music
 
-- ## Shared Library Features
+## Shared Library Features
+- [x] Engine Callbacks
 - [x] Text Drawing
-- [x] Char Image I/O
+- [x] Char Image I/O with Swaps
 - [x] Task Pool
 - [x] Scenes
+- [ ] Menus
 - [ ] Smooth Sprite Motion (8.8 Fractions)
 - [ ] AABB Collision
-- [ ] Menus
 
 ## (Not planned)
 - [ ] Indexed Map Rendering
