@@ -414,7 +414,7 @@ void RestoreCharImage(const uint8_t x, const uint8_t y, const uint8_t xLen, cons
     }
 }
 
-TASK_READY_FN(WaitForFramesCallback)
+static TASK_READY_FN(WaitForFramesCallback)
 {
     // silence unused parameter errors.
     (void)taskID;
