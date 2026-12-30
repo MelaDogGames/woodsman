@@ -74,6 +74,7 @@ Char position of 0 will null terminate on DrawC64String.
 - [x] Format Num To String (no string.h)
 - [ ] AABB Collision
 - [ ] Menus
+- [ ] Sprite Targeting (task system "cross reference" update)
 
 ## (Not planned)
 - [ ] Indexed Map Rendering

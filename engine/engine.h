@@ -9,9 +9,9 @@
 *   OPTIONS
 *///--------------------------------------------------------
 
-// The max value is also a replacement for "return 0 on error/select all."
+// The max value is also a replacement for "return 0 on error/select all."  Theoretical maximum is 128.
 #define MAX_TASKS        16
-// How much data is in a task's temporary memory.
+// Task's temporary memory.  MUST BE POWER OF TWO FOR MAXIMUM SPEED
 #define TASK_DATA_LENGTH 4
 // Maybe for sprite multiplexing in the future...
 #define MAX_SPRITES      8
@@ -86,11 +86,11 @@ typedef bool TaskReadyFn(uint8_t* data, const uint8_t taskID, uint16_t* frameCou
 typedef void TaskMethodFn(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter);
 typedef void TaskTransitionFn(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter);
 
-// Easily spin up a callback without nasty syntax repetition.
+// Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
 #define TASK_READY_FN(name) bool name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
-// Easily spin up a callback without nasty syntax repetition.
+// Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
 #define TASK_METHOD_FN(name) void name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
-// Easily spin up a callback without nasty syntax repetition.
+// Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
 #define TASK_TRANSITION_FN(name) void name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
 
 typedef TaskReadyFn* TaskReadyCallback;
@@ -129,6 +129,24 @@ typedef int16_t Fraction196;
 #define APPEND_FORMATTED_TEXT(val) _fmt_cursor = AppendString(_fmt_cursor, val)
 // The programmer would now be free to use name inside of DrawC64String etc...
 #define END_FORMATTED_STRING \
+    }
+
+/*
+* Helper that creates a task by using a scoped block.
+* Makes it harder to forget to cache the ID around.
+* This task system is rather easy to use.
+* The difference to using a static lookup table would be negligible ~(200-800 cycles)
+* You have _task_id available to you so your Callback generators (like WaitForFrames)
+* can be given where the scratchpad is.
+*/
+#define NEW_TASK(ready_fn, method_fn, transition_fn) \
+    { \
+        const uint8_t _task_id = GetNextTaskSlot(); \
+        PlaceTask(_task_id, ready_fn, method_fn, transition_fn); \
+// Set an 8-bit scratch data on that character.
+#define SET_TASK_DATA(val, index) SetTaskData(_task_id, val, index);
+// The programmer can do whatever else needed to _task_id in here but they probably shouldn't.
+#define END_NEW_TASK \
     }
 
 /*----------------------------------------------------------
@@ -229,6 +247,7 @@ void SetSpriteColor(const uint8_t slot, const uint8_t color);
 * Get the next available task ID.  Useful for calling the template ready and transition functions.  
 * Returns MAX_TASKS if out of slots.
 * WARNING: Cache this, do not call multiple times!
+* You also should not use it to update actors.  Let the task callbacks do that; they get their own copy of the current taskID.
 */ 
 uint8_t GetNextTaskSlot(void);
 /*

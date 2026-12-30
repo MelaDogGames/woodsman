@@ -29,6 +29,8 @@ extern void UpdateSpriteRegisters(const uint8_t slot, const uint8_t pointer, con
 *   INTERNAL DEFINES
 *///--------------------------------------------------------
 
+// Believe it or not LLVM-MOS actually optimizes this down plenty.  This would not be optimal in other compilers.
+// sizeof() is 10 on 6502.
 typedef struct
 {
     TaskReadyCallback onReady[MAX_TASKS];
@@ -55,18 +57,21 @@ typedef struct
 *   INTERNAL VARIABLES
 *///--------------------------------------------------------
 
-static TaskPool taskPool = {0};
+__attribute__((aligned(256))) static SmoothSprites smoothSprites = {0};
+
+__attribute__((aligned(256))) static TaskPool taskPool = {0};
 static uint8_t taskCount = 0;
 static bool isUpdating = false;
 static bool hasPendingDeletes = false;
 static bool hasBegunFirstScene = false;
+static bool clearAllDeferred = false;
 
 static void (*onSceneStart)() = NULL;
 static void (*onSceneUpdate)() = NULL;
 static void (*onScenePostRender)() = NULL;
 static void (*onSceneCleanup)() = NULL;
 
-static SmoothSprites smoothSprites = {0};
+
 
 
 
@@ -99,10 +104,15 @@ static void UpdateTasks(void)
     // Tasks that spawn mid task update will not increment.
     for (uint8_t currentTask = 0; currentTask < taskCount; currentTask++)
     {
-        taskPool.frameCounter[currentTask]++;
+        
     }
 
-    for (uint8_t currentTask = 0; currentTask < taskCount; currentTask++)
+    // Because cleanups are deferred the task array will never shrink on a frame.
+    // Thus we know for certain tasks that spawn new tasks (without swapping) will *always* place them
+    // on an index outside of the old size.  So let's make sure we loop the old size, not the current.
+    const uint8_t initialTaskCount = taskCount;
+
+    for (uint8_t currentTask = 0; currentTask < initialTaskCount; currentTask++)
     {
         // Skip tasks that were killed earlier in this same frame.
         if (taskPool.destroyDeferred[currentTask])
@@ -110,12 +120,9 @@ static void UpdateTasks(void)
             continue;
         }
 
-        // If the task is fresh during task update, do not tick until next frame.
-        if (taskPool.frameCounter[currentTask] == 0)
-        {
-            continue;
-        }
-
+        // Thanks to initialTaskCount, we can do this without having to check if it's fresh first.
+        taskPool.frameCounter[currentTask]++;
+        
         uint16_t* frameCounter = &(taskPool.frameCounter[currentTask]);
 
         // Cache
@@ -200,6 +207,11 @@ int main(void)
     {
         // We always want new tasks to start next frame, not immediately.
         UpdateTasks();
+
+        if (clearAllDeferred)
+        {
+            DestroyTask(MAX_TASKS);
+        }
 
         // CALLBACK
         onSceneUpdate();
@@ -402,17 +414,19 @@ void SwitchScene(void (*start)(void), void (*update)(void), void (*postRender)(v
 
 uint8_t GetNextTaskSlot(void)
 {
-    if (taskCount >= MAX_TASKS)
-    {
-        return MAX_TASKS;
-    }
-
+    // Can still return MAX_TASKS or more.
     return taskCount;
 }
 
 // Usually, taskID is gotten from GetNextTaskSlot.
 void PlaceTask(const uint8_t taskID, TaskReadyCallback ready, TaskMethodCallback method, TaskTransitionCallback transition)
 {
+    // Reduces developers having to check.
+    if (taskID >= MAX_TASKS)
+    { 
+        return;
+    }
+
     taskPool.onReady[taskID] = ready;
     taskPool.onMethod[taskID] = method;
     taskPool.onTransition[taskID] = transition;
@@ -426,6 +440,12 @@ void PlaceTask(const uint8_t taskID, TaskReadyCallback ready, TaskMethodCallback
 
 void SetTaskData(const uint8_t taskID, const uint8_t value, const uint8_t index)
 {
+    // Just in case spawning lots, don't write out of bounds.  Saves programmer checking this too.
+    if (taskID >= MAX_TASKS)
+    {
+        return;
+    }
+
     taskPool.data[taskID][index] = value;
 }
 
@@ -434,9 +454,17 @@ void DestroyTask(const uint8_t taskID)
     // Erase all tasks mode (useful for scene transitions).
     if (taskID >= MAX_TASKS)
     {
-        // Forget without resetting underlying data.
-        taskCount = 0;
-        hasPendingDeletes = false;
+        // Just in case a task called this.  Rare, but possible.
+        if (isUpdating)
+        {
+            clearAllDeferred = true;
+        }
+        else
+        {
+            // Forget without resetting underlying data.
+            taskCount = 0;
+            hasPendingDeletes = false;
+        }
         return;
     }
 

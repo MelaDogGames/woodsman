@@ -90,8 +90,9 @@ void SaveSprites(void)
     SaveSlot(0);
 
     // Stops sprites showing up in the old position for a frame.
-    const uint8_t taskID = GetNextTaskSlot();
-    PlaceTask(taskID, WaitForFrames(taskID, 2), &ReenableSprites, AlwaysEndSelf());
+    NEW_TASK(WaitForFrames(_task_id, 2), &ReenableSprites, AlwaysEndSelf()) 
+    // No data setup to do.
+    END_NEW_TASK;
 }
 
 void LoadSprites(void)
@@ -123,8 +124,9 @@ void LoadSprites(void)
     }
 
     // Stops sprites showing up in the old position for a frame.
-    const uint8_t taskID = GetNextTaskSlot();
-    PlaceTask(taskID, WaitForFrames(taskID, 2), &ReenableSprites, AlwaysEndSelf());
+    NEW_TASK(WaitForFrames(_task_id, 2), &ReenableSprites, AlwaysEndSelf()) 
+    // No data setup to do.
+    END_NEW_TASK;
 }
 
 
@@ -165,8 +167,9 @@ void SceneOne_OnStart(void)
     }
 
     // Stops sprites showing up in the old position for a partial frame.
-    const uint8_t taskID = GetNextTaskSlot();
-    PlaceTask(taskID, WaitForFrames(taskID, 1), &ReenableSprites, AlwaysEndSelf());
+    NEW_TASK(WaitForFrames(_task_id, 1), &ReenableSprites, AlwaysEndSelf()) 
+    // No data setup to do.
+    END_NEW_TASK;
 }
 
 // Just input for now.
