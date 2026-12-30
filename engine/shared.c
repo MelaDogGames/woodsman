@@ -230,6 +230,95 @@ int main(void)
     return 0;
 }
 
+// Writes 1 to 3 decimal digits (0..255) + '\0' and returns a pointer to the '\0'
+char* AppendFormattedDec8(char* buf, uint8_t val)
+{
+    uint8_t digit = '0';
+    while (val >= 100)
+    {
+        val -= 100;
+        digit++;
+    }
+    if (digit != '0')
+    {
+        *buf++ = (char)digit;
+    }
+
+    uint8_t tens = '0';
+    while (val >= 10)
+    {
+        val -= 10;
+        tens++;
+    }
+    if (digit != '0' || tens != '0')
+    {
+        *buf++ = (char)tens;
+    }
+
+    *buf++ = (char)('0' + val);
+    *buf = '\0';
+    return buf;
+}
+
+// Writes 2 hex digits (00..FF) + '\0' and returns a pointer to the '\0'
+char* AppendFormattedHex8(char* buf, const uint8_t val)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    buf[0] = hex[val >> 4];
+    buf[1] = hex[val & 0x0F];
+    buf[2] = '\0';
+    return buf + 2;
+}
+
+// Writes 1 to 5 decimal digits + '\0' and returns a pointer to the '\0' for chaining
+char* AppendFormattedDec16(char* buf, uint16_t val)
+{
+    static const uint16_t powers[4] = {10000, 1000, 100, 10};
+    bool started = false;
+
+    for (uint8_t i = 0; i < 4; i++)
+    {
+        uint8_t digit = '0';
+        const uint16_t sub = powers[i];
+        while (val >= sub)
+        {
+            val -= sub;
+            digit++;
+        }
+        if (digit != '0' || started)
+        {
+            *buf++ = (char)digit;
+            started = true;
+        }
+    }
+    *buf++ = (char)('0' + val);
+    *buf = '\0';
+    return buf;
+}
+
+// Writes 4 hex chars + '\0' and returns a pointer to the '\0' for chaining
+char* AppendFormattedHex16(char* buf, const uint16_t val)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    buf[0] = hex[(val >> 12) & 0x0F];
+    buf[1] = hex[(val >> 8)  & 0x0F];
+    buf[2] = hex[(val >> 4)  & 0x0F];
+    buf[3] = hex[val & 0x0F];
+    buf[4] = '\0';
+    return buf + 4;
+}
+
+// Copies src into dst and returns a pointer to the new '\0'
+char* AppendString(char* dst, const char* src)
+{
+    while (*src)
+    {
+        *dst++ = *src++;
+    }
+    *dst = '\0';
+    return dst;
+}
+
 Fraction196 CreateFraction196(const int16_t whole, const uint8_t frac)
 {
     const int16_t maskedFrac = (int16_t)(frac & FRAC196_MASK);

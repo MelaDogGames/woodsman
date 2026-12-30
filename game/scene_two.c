@@ -29,7 +29,14 @@ void SceneTwo_OnStart(void)
     SetScreenSplit(VIC_CHAR_TOP_LINE);
 
     FillScreen(0x00U, C64_MCWHITE, ENTIRE_SCREEN);
-    DrawC64String("WOOOOOO SPOOKY SECOND SCENE.", C64_MCWHITE, 5, 12, 30, 1);
+
+    NEW_FORMATTED_STRING(exampleValString);
+        APPEND_FORMATTED_TEXT("HERE'S HEX: ");
+        APPEND_FORMATTED_HEX16(0x1234U);
+        APPEND_FORMATTED_TEXT(" AND DEC: ");
+        APPEND_FORMATTED_DEC8(7);
+        DrawC64String(exampleValString, C64_MCWHITE, 2, 20, 35, 2);
+    END_FORMATTED_STRING;
 
     SetVICCharsEnabled(true);
 

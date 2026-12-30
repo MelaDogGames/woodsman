@@ -1,5 +1,6 @@
 #include "engine.h"
 #include "loader.h"
+
 #include <stdio.h>
 #include <string.h>
 #include <c64.h>
@@ -236,12 +237,19 @@ void OnPlatformStart(void)
 }
 
 // Not static, linked with extern to shared.c
+// (shared.c calls it only twice but a jsr wouldn't kill us here.)
+__attribute__((noinline))
 void OnPlatformDraw(void)
 {
+    // Make it easy to pull out the token from the elf so you can benchmark it in vice
+    __asm__ volatile (".global BenchmarkGameEnd\nBenchmarkGameEnd:");
+
     // All rendering is handled by the hardware.  Just wait until it's done, then get the joystick state.
     // Setting a flag inside the IRQ didn't work, so here's a while loop that I know did work.
     while (VIC.rasterline > VIC_CHAR_END_FRAME_LINE) {}
     while (VIC.rasterline < VIC_CHAR_END_FRAME_LINE) {}
+
+    __asm__ volatile (".global BenchmarkGameStart\nBenchmarkGameStart:");
 
     // Now we get the input state of the joysticks at the end of this frame to optimize masked checks later.
     // Both ports as inputs so neither side drives the keyboard matrix.
@@ -268,8 +276,13 @@ void OnPlatformClose(void)
 
 
 /*----------------------------------------------------------
-*   FUNCTION IMPLEMENTATION FOR ENGINE
+*   FUNCTION IMPLEMENTATION FOR ENGINE_H
 *///--------------------------------------------------------
+
+char* NewFormattedString(void)
+{
+    return (char*)FORMATTED_STRING_BUFFER;
+}
 
 void FillScreen(const char ch, const uint8_t color, const uint16_t untilPosition)
 {

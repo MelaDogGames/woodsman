@@ -56,19 +56,15 @@ static const uint16_t playfieldCharStart = 0x1000U;
 
 static bool shouldClose = false;
 
-// Because this is global, it couldn't possibly cause stack overflow issues allocating on Playdate nor RPi Pico 2.
+// Because these are global, they couldn't possibly cause stack overflow issues allocating on Playdate nor RPi Pico 2.
+
 static uint8_t saveRam[512] = {0};
-
-// Because this is global, it couldn't possibly cause stack overflow issues allocating on Playdate nor RPi Pico 2.
 static uint8_t sidRam[12288] = {0};
-
-// Because this is global, it couldn't possibly cause stack overflow issues allocating on Playdate nor RPi Pico 2.
 static uint8_t vicRam[16384] = {0};
-// Because this is global, it couldn't possibly cause stack overflow issues allocating on Playdate nor RPi Pico 2.
 static uint8_t vicColorRam[1024] = {0};
-// Because this is global, it couldn't possibly cause stack overflow issues allocating on Playdate nor RPi Pico 2.
 static uint8_t vicColorSwapRam[1024] = {0};
-// Because this is global, it couldn't possibly cause stack overflow issues allocating on Playdate nor RPi Pico 2.
+static uint8_t formattedStringRam[1024] = {0};
+
 static uint8_t vicAtlasPixels[128 * 1024]; // Temporary buffer.
 static Texture2D vicBankAsTexture = {0};
 static RenderTexture2D renderTexture = {0};
@@ -418,6 +414,11 @@ void OnPlatformClose(void)
 /*----------------------------------------------------------
 *   FUNCTION IMPLEMENTATION FOR ENGINE
 *///--------------------------------------------------------
+
+char* NewFormattedString(void)
+{
+    return formattedStringRam;
+}
 
 void FillScreen(const char ch, const uint8_t color, const uint16_t untilPosition)
 {

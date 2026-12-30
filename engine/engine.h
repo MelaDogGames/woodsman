@@ -1,11 +1,6 @@
 #ifndef FRAMEWORK_H
 #define FRAMEWORK_H
 
-/*
-* Used for wrapping general hardware interaction between platforms.
-* It's more like a massive Framework than it is a true Wrapper, but it does Wrap quite a lot too.
-*/
-
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -15,11 +10,11 @@
 *///--------------------------------------------------------
 
 // The max value is also a replacement for "return 0 on error/select all."
-#define MAX_TASKS   32
+#define MAX_TASKS        32
 // How much data is in a task's temporary memory.
-#define TASK_DATA_LENGTH      4
+#define TASK_DATA_LENGTH 4
 // Maybe for sprite multiplexing in the future...
-#define MAX_SPRITES 8
+#define MAX_SPRITES      8
 
 
 
@@ -113,10 +108,92 @@ typedef int16_t Fraction196;
 // Pretty much only used for feeding hardware registers.
 #define FRAC196_TO_UINT(x) ((uint16_t)((uint16_t)(x) >> FRAC196_SHIFT))
 
+/*
+* Creates `name` (pointing to start of buffer) and `_fmt_cursor` (advancing write pointer)
+* WARNING: Overwrites whatever string was previously formatted!
+* Maximum string size 1024.
+*/ 
+#define NEW_FORMATTED_STRING(name) \
+    { \
+        char* const name = NewFormattedString(); \
+        char* _fmt_cursor = name
+// Append an 8 bit number as hex.
+#define APPEND_FORMATTED_HEX8(val)  _fmt_cursor = AppendFormattedHex8(_fmt_cursor, val)
+// Append an 8 bit number as dec.
+#define APPEND_FORMATTED_DEC8(val)  _fmt_cursor = AppendFormattedDec8(_fmt_cursor, val)
+// Append an 16 bit number as hex.
+#define APPEND_FORMATTED_HEX16(val) _fmt_cursor = AppendFormattedHex16(_fmt_cursor, val)
+// Append an 16 bit number as dec.
+#define APPEND_FORMATTED_DEC16(val) _fmt_cursor = AppendFormattedDec16(_fmt_cursor, val)
+// Append text.
+#define APPEND_FORMATTED_TEXT(val) _fmt_cursor = AppendString(_fmt_cursor, val)
+// The programmer would now be free to use name inside of DrawC64String etc...
+#define END_FORMATTED_STRING \
+    }
 
 /*----------------------------------------------------------
 *   Shared API Functions
 *///--------------------------------------------------------
+
+
+// REQUIRED FOR FORMATTED STRING APPENDING.  WARNING: ERASES OLD STRING.
+char* NewFormattedString(void);
+
+/*
+* Append in a chain such as:
+* char* p = NewFormattedString();
+* p = AppendStr(p, "SLOT ");
+* p = AppendFormattedDec8(p, slot);
+* p = AppendStr(p, " PTR:$");
+* p = AppendFormattedHex8(p, pointer);
+* This makes it explicit instead of having to strcat.
+*/ 
+char* AppendFormattedHex8(char* buf, const uint8_t val);
+/*
+* Append in a chain such as:
+* char line[32];
+* char* p = line;
+* p = AppendStr(p, "SLOT ");
+* p = AppendFormattedDec8(p, slot);
+* p = AppendStr(p, " PTR:$");
+* p = AppendFormattedHex8(p, pointer);
+* This makes it explicit instead of having to strcat.
+*/ 
+char* AppendFormattedDec8(char* buf, const uint8_t val);
+/*
+* Append in a chain such as:
+* char line[32];
+* char* p = line;
+* p = AppendStr(p, "SLOT ");
+* p = AppendFormattedDec8(p, slot);
+* p = AppendStr(p, " PTR:$");
+* p = AppendFormattedHex8(p, pointer);
+* This makes it explicit instead of having to strcat.
+*/ 
+char* AppendFormattedHex16(char* buf, const uint16_t val);
+/*
+* Append in a chain such as:
+* char line[32];
+* char* p = line;
+* p = AppendStr(p, "SLOT ");
+* p = AppendFormattedDec8(p, slot);
+* p = AppendStr(p, " PTR:$");
+* p = AppendFormattedHex8(p, pointer);
+* This makes it explicit instead of having to strcat.
+*/ 
+char* AppendFormattedDec16(char* buf, const uint16_t val);
+/*
+* Append in a chain such as:
+* char line[32];
+* char* p = line;
+* p = AppendStr(p, "SLOT ");
+* p = AppendFormattedDec8(p, slot);
+* p = AppendStr(p, " PTR:$");
+* p = AppendFormattedHex8(p, pointer);
+* This makes it explicit instead of having to strcat.
+*/ 
+char* AppendString(char* dst, const char* src);
+
 
 /* 
 * Build a Fraction196 from whole pixels and a 6-bit fraction (0..63).

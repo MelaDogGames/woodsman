@@ -143,6 +143,8 @@ void SceneOne_OnStart(void)
     // Load the split char rom 11.chr.
     LoadAsset(0x11U, PLAYFIELD_CHAR);
 
+    FillScreen(0x00U, C64_MCWHITE, ENTIRE_SCREEN);
+    
     // Test that it's the correct memory area.
     PushCharImageToSwap(12, 24, 20, 1);
 

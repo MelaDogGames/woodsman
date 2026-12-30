@@ -67,9 +67,9 @@ and thus is not a platforming or shooter engine that needs the scrolling.
 - [x] Text Drawing
 - [x] Char Image I/O with Swaps
 - [x] Task Pool
-- [x] Scenes
+- [x] Scene Swapping
 - [x] Smooth Sprite Motion (1.9.6 Fractions)
-- [ ] Num To String
+- [x] Num To String (no string.h)
 - [ ] AABB Collision
 - [ ] Menus
 

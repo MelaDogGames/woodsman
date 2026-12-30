@@ -3,6 +3,7 @@
 ;-----------------------------------------------
 
     processor 6502
+    seg code
     org $c000
 
 LoaderStart:
@@ -141,9 +142,17 @@ LoaderProcessorPDir   = $00
     include "../c64loader/loadexomizer3.s"
     include "../c64loader/loaderinit.s"
 
+LoaderEndOfCode = *
+
+    seg.u bss
+    org LoaderEndOfCode
+
     align 256
 depackBuffer:   ds.b 256
 
 ; Used later by the swap buffer routines in wrapper_c64.c
     align 256
-COLOR_BACK:
+COLOR_BACK:     ds.b 1024
+
+    align 256
+FORMATTED_STRING_BUFFER: ds.b 1024
