@@ -54,11 +54,11 @@ Char position of 0 will null terminate on DrawC64String.
 
 ## Cross Platform Wrapper Features
 - [x] Joystick and Keyboard
-- [x] Multicolor
+- [x] Multicolor Character
 - [x] Sprites
-- [x] 8-bit Random Numbers
+- [x] 8-bit Random Numbers (XORShift16)
 - [x] Stable Raster
-- [x] Crunched Asset Loading
+- [x] Crunched Asset Loading (Exomizer3)
 - [x] Char I/O with Swaps
 - [x] Fastloading Savegames
 - [x] Screen Splitting
@@ -70,8 +70,8 @@ Char position of 0 will null terminate on DrawC64String.
 - [x] Char Image I/O with Swaps
 - [x] Task Pool
 - [x] Scene Swapping
-- [x] Smooth Sprite Motion (1.9.6 Fractions)
-- [x] Num To String (no string.h)
+- [x] Smooth Sprite Motion (1.9.6 Fraction add/subtract/convert)
+- [x] Format Num To String (no string.h)
 - [ ] AABB Collision
 - [ ] Menus
 
@@ -95,5 +95,5 @@ Char position of 0 will null terminate on DrawC64String.
 - $5800 - $7FFF sprite mem (asset loaded 10K) 
 - $8000 - $AFFF SID music/sfx space (asset loaded 12K) 
 - $B000 - $BFFF C stack (WARNING: LLVM-MOS DOES NOT KEEP LIMIT) 
-- $C000 - $CFFF Covert Bitops Loader and Color BACK area (char swap colours).
+- $C000 - $CFFF Covert Bitops Loader, Color BACK and Formatted String Buffer.
 - $D000 - $FFFF system mem (KERNAL remains assumed, even though disabled, just in case Covert Bitops Loader falls back.)
