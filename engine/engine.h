@@ -46,7 +46,7 @@
 
 // Indicates that the max value is actually a trigger to search for the next available task slot instead of a specific one.
 // NOTE: This will also set max tasks.
-#define NEXT_AVAILABLE_TASK   32
+#define MAX_TASKS   32
 // How much data is in a task's temporary memory.
 #define TASK_DATA_LENGTH      4
 
@@ -90,7 +90,7 @@ void StopSID(void);
 
 /*
 * Get the next available task ID.  Useful for calling the template ready and transition functions.  
-* Returns NEXT_AVAILABLE_TASK if out of slots.
+* Returns MAX_TASKS if out of slots.
 * WARNING: Cache this, do not call multiple times!
 */ 
 uint8_t GetNextTaskSlot(void);
@@ -115,7 +115,7 @@ uint8_t GetNextTaskSlot(void);
 void PlaceTask(uint8_t taskID, TaskReadyCallback ready, TaskMethodCallback method, TaskTransitionCallback transition);
 /*
 * Forget about the current task and shrink the pool.  Useful on self destructs for transitions (such as for one-and-done tasks).
-* If you pass NEXT_AVAILABLE_TASK into TaskID, it will completely empty the pool instead.
+* If you pass MAX_TASKS into TaskID, it will completely empty the pool instead.
 * WARNING: DO NOT USE IN ANY NMI/IRQ
 */ 
 void DestroyTask(const uint8_t taskID);
@@ -256,22 +256,15 @@ void RequestC64Exit(void);
 * You don't have to enable either of them during this step.  It's recommended not to or you could see asset flashing.
 * When the callback returns, VIC character screen and sprites will be turned back on.
 */
-void OnStart(void);
-/* 
-* REQUIRED IN MAIN_C, happens just after the Task Pool finishes ticking for this frame.
-* Now is an opportune time to spawn more Tasks based on the game's state.
-* NOTE: The same joystick input status will be carried over from OnUpdate.
-*/
-void OnUpdate(void);
-/* 
-* REQUIRED IN MAIN_C, happens just after line 251 IRQ on the VIC, or after Raylib finished drawing everything.
-* Useful for immediately changing sprites from the previous update etc, since you don't usually want to do that mid frame.
-* NOTE: Inputs for the joystick will have been polled before this.
-* WARNING: This will NOT FIRE WHILST LOADING/SAVING files!
-*/
-void OnPostRender(void);
+void OnGameStart(void);
 // REQUIRED IN MAIN_C, happens just after the while loop finally exits.  Useful for final file saves.
-void OnCleanup(void);
+void OnGameCleanup(void);
+
+// REQUIRED IN ONGAMESTART.  Switch the current scene callbacks, by first cleaning up the old one.
+void SwitchScene(void (*start)(void), void (*update)(void), void (*postRender)(void), void (*cleanup)(void));
+
+// Wait until the end of frame.  Changes per platform since C64 drawing is asynchronous.
+void HaltUntilEndOfFrame(void);
 
 // Common ready.  Pass into ready of QueueTask().
 TaskReadyCallback WaitForFrames(const uint8_t taskID, const uint16_t frames);

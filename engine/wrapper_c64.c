@@ -69,7 +69,11 @@
 *   INTERNAL LINKAGE
 *///--------------------------------------------------------
 
-extern void UpdateTasks(void);
+// Linked from shared.c
+extern void OnPlatformDraw(void);
+extern void OnPlatformStart(void);
+extern void OnPlatformCleanup(void);
+extern bool ShouldGameClose(void);
 
 
 
@@ -109,6 +113,7 @@ static volatile uint8_t playfieldCharColor2 = 0x00U;
 static volatile uint8_t menuBackgroundColor = 0x00U;
 static volatile uint8_t menuCharColor1 = 0x00U;
 static volatile uint8_t menuCharColor2 = 0x00U;
+
 
 
 /*----------------------------------------------------------
@@ -167,10 +172,17 @@ void IRQSplitScreen(void) {
 
 
 /*----------------------------------------------------------
-*   FUNCTION IMPLEMENTATION FOR ENGINE
+*   FUNCTION IMPLEMENTATION FOR SHARED_C
 *///--------------------------------------------------------
 
-int main()
+// Not static, linked with extern to shared.c
+bool ShouldGameClose(void)
+{
+    return shouldExit;
+}
+
+// Not static, linked with extern to shared.c
+void OnPlatformStart(void)
 {
     // Don't let the unbanked KERNAL cause issues.
     SEI();
@@ -221,44 +233,33 @@ int main()
     uint16_t seed = ((uint16_t)CIA1.ta_lo) | VIC.rasterline;
     // Seed cannot be zero otherwise LFSR fails to multiply.
     rngState = (seed != 0) ? seed : 0xace1U;
+}
 
-    // CALLBACK
-    OnStart();
+// Not static, linked with extern to shared.c
+void OnPlatformDraw(void)
+{
+    // All rendering is handled by the hardware.  Just wait until it's done, then get the joystick state.
+    // Setting a flag inside the IRQ didn't work, so here's a while loop that I know did work.
+    while (VIC.rasterline > VIC_CHAR_END_FRAME_LINE) {}
+    while (VIC.rasterline < VIC_CHAR_END_FRAME_LINE) {}
 
-    // The programmer is in charge of when it's time to show the screen.
+    // Now we get the input state of the joysticks at the end of this frame to optimize masked checks later.
+    // Both ports as inputs so neither side drives the keyboard matrix.
+    CIA1.ddra = 0x00;
+    CIA1.ddrb = 0x00;
 
-    while (!shouldExit)
-    {
-        // We always want new tasks to start next frame, not immediately.
-        UpdateTasks();
+    // Control Port 2 is on PRA, not PRB.
+    currentStick = CIA1.pra;
+}
 
-        // CALLBACK
-        OnUpdate();
-
-        // Setting a flag inside the IRQ didn't work, so here's a while loop that I know did work.
-        while (VIC.rasterline > VIC_CHAR_END_FRAME_LINE) {}
-        while (VIC.rasterline < VIC_CHAR_END_FRAME_LINE) {}
-
-        // Now we get the input state of the joysticks at the end of this frame to optimize masked checks later.
-        // Both ports as inputs so neither side drives the keyboard matrix.
-        CIA1.ddra = 0x00;
-        CIA1.ddrb = 0x00;
-
-        // Control Port 2 is on PRA, not PRB.
-        currentStick = CIA1.pra;
-
-        // CALLBACK
-        OnPostRender();
-    }
-
+// Not static, linked with extern to shared.c
+void OnPlatformClose(void)
+{
     SEI();
 
     // Let BASIC reenable it after warm restart.
     SetVICCharsEnabled(false);
     SetSpritesEnabled(0x00U);
-
-    // CALLBACK
-    OnCleanup();
 
     POKE(CPU_PORT, KERNAL_BASIC_ON);
     CLI();
@@ -266,11 +267,15 @@ int main()
     // Clear BASIC's screen so it doesn't flash garbage.
     memset((uint8_t*)0x0400U, 0, 1024);
 
-    // Now go KERNAL RESET.
+    // Now go KERNAL RESET.  Never come back.
     __asm__ volatile ("jmp $fce2");
-
-    // NOTE: no return 0, because we never get there.
 }
+
+
+
+/*----------------------------------------------------------
+*   FUNCTION IMPLEMENTATION FOR ENGINE
+*///--------------------------------------------------------
 
 void FillScreen(const char ch, const uint8_t color)
 {

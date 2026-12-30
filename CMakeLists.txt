@@ -97,8 +97,10 @@ find_program(LLVM_MOS_CLANG
     REQUIRED
 )
 
+add_subdirectory("game")
+
 set(ALWAYS_COMPILED_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/game/main.c"
+    ${MY_GAME_SOURCES}
     "${CMAKE_CURRENT_SOURCE_DIR}/engine/shared.c"
 )
 

@@ -7,23 +7,46 @@
 */
 
 /*----------------------------------------------------------
+*   LINKED FUNCTIONS
+*///--------------------------------------------------------
+
+extern void OnPlatformStart(void);
+extern void OnPlatformDraw(void);
+extern void OnPlatformClose(void);
+extern bool ShouldGameClose(void);
+
+
+/*----------------------------------------------------------
 *   INTERNAL DEFINES
 *///--------------------------------------------------------
 
 typedef struct
 {
-    TaskReadyCallback onReady[NEXT_AVAILABLE_TASK];
-    TaskMethodCallback onMethod[NEXT_AVAILABLE_TASK];
-    TaskTransitionCallback onTransition[NEXT_AVAILABLE_TASK];
-    uint16_t frameCounter[NEXT_AVAILABLE_TASK];
-    uint8_t data[NEXT_AVAILABLE_TASK][TASK_DATA_LENGTH];
-    bool destroyDeferred[NEXT_AVAILABLE_TASK];
+    TaskReadyCallback onReady[MAX_TASKS];
+    TaskMethodCallback onMethod[MAX_TASKS];
+    TaskTransitionCallback onTransition[MAX_TASKS];
+    uint16_t frameCounter[MAX_TASKS];
+    uint8_t data[MAX_TASKS][TASK_DATA_LENGTH];
+    bool destroyDeferred[MAX_TASKS];
 } TaskPool;
+
+
+
+/*----------------------------------------------------------
+*   INTERNAL VARIABLES
+*///--------------------------------------------------------
 
 static TaskPool taskPool = {0};
 static uint8_t taskCount = 0;
 static bool isUpdating = false;
 static bool hasPendingDeletes = false;
+static bool hasBegunFirstScene = false;
+
+static void (*onSceneStart)() = NULL;
+static void (*onSceneUpdate)() = NULL;
+static void (*onScenePostRender)() = NULL;
+static void (*onSceneCleanup)() = NULL;
+
 
 
 /*----------------------------------------------------------
@@ -47,8 +70,7 @@ static void CompactTask(const uint8_t taskID)
     taskPool.destroyDeferred[taskID] = taskPool.destroyDeferred[topTaskID];
 }
 
-// Not static; linked with extern in wrapper_xxx.c
-void UpdateTasks(void)
+static void UpdateTasks(void)
 {
     isUpdating = true;
 
@@ -114,15 +136,79 @@ void UpdateTasks(void)
 }
 
 
+
 /*----------------------------------------------------------
 *   FUNCTION IMPLEMENTATION FOR ENGINE
 *///--------------------------------------------------------
 
+void SwitchScene(void (*start)(void), void (*update)(void), void (*postRender)(void), void (*cleanup)(void))
+{
+    if (hasBegunFirstScene)
+    {
+        // Clean up current scene immediately.
+        onSceneCleanup();
+        // Empty the pool
+        DestroyTask(MAX_TASKS);
+    }
+
+    hasBegunFirstScene = true;
+
+    onSceneStart = start;
+    onSceneUpdate = update;
+    onScenePostRender = postRender;
+    onSceneCleanup = cleanup;
+
+    // Linked with extern depending on platform
+    // Force a render step to halt until the end of frame.
+    OnPlatformDraw();
+
+    // Start new scene.
+    onSceneStart();
+}
+
+int main(void)
+{
+    // Linked with extern depending on platform
+    OnPlatformStart();
+
+    // CALLBACK
+    OnGameStart();
+
+    // A good programmer has the first scene loaded in OnGameStart.
+    // Linked with extern depending on the platform
+    while (!ShouldGameClose())
+    {
+        // We always want new tasks to start next frame, not immediately.
+        UpdateTasks();
+
+        // CALLBACK
+        onSceneUpdate();
+
+        // Linked with extern depending on the platform
+        OnPlatformDraw();
+
+        // CALLBACK
+        onScenePostRender();
+    }
+
+    // Immediately cleanup.
+    onSceneCleanup();
+
+    // CALLBACK
+    OnGameCleanup();
+
+    // Linked with extern depending on the platform
+    OnPlatformClose();
+
+    // NOTE: Doesn't get here on C64 probably, since it's supposed to jump to KERNAL Warm Start instead.
+    return 0;
+}
+
 uint8_t GetNextTaskSlot(void)
 {
-    if (taskCount >= NEXT_AVAILABLE_TASK)
+    if (taskCount >= MAX_TASKS)
     {
-        return NEXT_AVAILABLE_TASK;
+        return MAX_TASKS;
     }
 
     return taskCount;
@@ -150,11 +236,11 @@ void InitializeTaskData(const uint8_t taskID, const uint8_t (*data)[TASK_DATA_LE
 void DestroyTask(const uint8_t taskID)
 {
     // Erase all tasks mode (useful for scene transitions).
-    if (taskID >= NEXT_AVAILABLE_TASK)
+    if (taskID >= MAX_TASKS)
     {
+        // Forget without resetting underlying data.
         taskCount = 0;
         hasPendingDeletes = false;
-        memset(&taskPool, 0x00U, sizeof(TaskPool));
         return;
     }
 

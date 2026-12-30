@@ -45,7 +45,7 @@ Save files are named F8 to FF, do not use those for your asset names.
 All asset files that will be put onto the disk must be named in hex.
 When exporting your sprite sheet make sure to only export indexes 96-255, 
 otherwise it will overlap memory outside of $5800-$7FFF
-You MUST implement an OnStart, OnUpdate, OnPostDraw, OnCleanup
+FOLLOW THE TEMPLATES/ FOLDER FOR INSTRUCTIONS.
 This engine was designed for a relaxing, single screen experience,
 and thus is not a platforming or shooter engine that needs the scrolling.
 
@@ -70,12 +70,13 @@ and thus is not a platforming or shooter engine that needs the scrolling.
 - [x] Text Drawing
 - [x] Char Image I/O
 - [x] Task Pool
-- [ ] Scenes
-- [ ] Menus
+- [x] Scenes
 - [ ] Smooth Sprite Motion (8.8 Fractions)
 - [ ] AABB Collision
+- [ ] Menus
 
 ## (Not planned)
+- [ ] Indexed Map Rendering
 - [ ] True Double Buffering
 - [ ] Hardware Scrolling
 - [ ] REU

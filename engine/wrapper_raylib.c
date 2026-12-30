@@ -8,7 +8,11 @@
 *   INTERNAL LINKAGE
 *///--------------------------------------------------------
 
-extern void UpdateTasks(void);
+// Linked from shared.c
+extern void OnPlatformDraw(void);
+extern void OnPlatformStart(void);
+extern void OnPlatformCleanup(void);
+extern bool ShouldGameClose(void);
 
 
 
@@ -281,10 +285,70 @@ static inline void DrawSprites(void)
 
 
 /*----------------------------------------------------------
-*   FUNCTION IMPLEMENTATION FOR ENGINE
+*   FUNCTION IMPLEMENTATION FOR SHARED
 *///--------------------------------------------------------
 
-int main(void)
+// Not static, linked with extern to shared.c
+bool ShouldGameClose(void)
+{
+    return shouldClose | WindowShouldClose();
+}
+
+// Not static, linked with extern to shared.c
+void OnPlatformDraw()
+{
+    UpdateVICAtlas();
+
+    BeginTextureMode(renderTexture);
+        // 384x272 window (320x200 active area + 32px left/right & 36px top/bottom borders)
+
+        // Fill border
+        Color borderColor = VICColorToRaylibColor(currentBorderColor);
+        ClearBackground(borderColor);
+        
+        if (screenVisible)
+        {
+            DrawChars();
+        }
+
+        // Handles if each one is active or not separately.
+        DrawSprites();
+
+        // Draw outer border on top of sprites.
+        DrawRectangle(0.0f, 0.0f, 384.0f, 36.0f, borderColor);
+        DrawRectangle(0.0f, 0.0f, 32.0f, 272.0f, borderColor);
+        DrawRectangle(32.0f + 320.0f, 0.0f, 384.0f, 272.0f, borderColor);
+        DrawRectangle(0.0f, 36.0f + 200.0f, 384.0f, 272.0f, borderColor);
+
+    EndTextureMode();
+
+    BeginDrawing();
+        ClearBackground(BLACK);
+
+        // Note the negative height on src to flip OpenGL's Y-axis back right-side up
+        Rectangle src = {
+            0.0f,
+            0.0f,
+            (float)renderTexture.texture.width,
+            -(float)renderTexture.texture.height
+        };
+
+        Rectangle dst = {
+            0.0f,
+            0.0f,
+            (float)GetScreenWidth(),
+            (float)GetScreenHeight()
+        };
+
+        DrawTexturePro(renderTexture.texture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, WHITE);
+
+        DrawFPS(10, 10);
+
+    EndDrawing();
+}
+
+// Not static, linked with extern to shared.c
+void OnPlatformStart(void)
 {
     for (uint16_t i = 0; i < 16384; i++) {
         // VICE-style short-period DRAM init pattern (00 00 FF FF FF FF 00 00...)
@@ -335,84 +399,25 @@ int main(void)
     locSpMc1 = GetShaderLocation(multicolorSpriteShader, "uSpMc1");
     SetShaderValueV(multicolorSpriteShader, locSpPalette, paletteVec4, SHADER_UNIFORM_VEC4, 16);
 
-    // CALLBACK
-    OnStart();
-
     // Raylib doesn't need to turn on VIC chars nor sprites, because it doesn't draw anything at all until end of update.
+}
 
-    while (!(shouldClose || WindowShouldClose()))
-    {
-        // We always want new tasks to start next frame, not immediately.
-        UpdateTasks();
-
-        // CALLBACK
-        OnUpdate();
-
-        UpdateVICAtlas();
-
-        BeginTextureMode(renderTexture);
-            // 384x272 window (320x200 active area + 32px left/right & 36px top/bottom borders)
-
-            // Fill border
-            Color borderColor = VICColorToRaylibColor(currentBorderColor);
-            ClearBackground(borderColor);
-            
-            if (screenVisible)
-            {
-                DrawChars();
-            }
-
-            // Handles if each one is active or not separately.
-            DrawSprites();
-
-            // Draw outer border on top of sprites.
-            DrawRectangle(0.0f, 0.0f, 384.0f, 36.0f, borderColor);
-            DrawRectangle(0.0f, 0.0f, 32.0f, 272.0f, borderColor);
-            DrawRectangle(32.0f + 320.0f, 0.0f, 384.0f, 272.0f, borderColor);
-            DrawRectangle(0.0f, 36.0f + 200.0f, 384.0f, 272.0f, borderColor);
-
-        EndTextureMode();
-
-        BeginDrawing();
-            ClearBackground(BLACK);
-
-            // Note the negative height on src to flip OpenGL's Y-axis back right-side up
-            Rectangle src = {
-                0.0f,
-                0.0f,
-                (float)renderTexture.texture.width,
-                -(float)renderTexture.texture.height
-            };
-
-            Rectangle dst = {
-                0.0f,
-                0.0f,
-                (float)GetScreenWidth(),
-                (float)GetScreenHeight()
-            };
-
-            DrawTexturePro(renderTexture.texture, src, dst, (Vector2){ 0.0f, 0.0f }, 0.0f, WHITE);
-
-            DrawFPS(10, 10);
-
-        EndDrawing();
-
-        // CALLBACK
-        OnPostRender();
-    }
-
-    // CALLBACK
-    OnCleanup();
-
+// Not static, linked with extern to shared.c
+void OnPlatformClose(void)
+{
     // Don't need to disable sprites or anything, we're already closing the window.
     UnloadTexture(vicBankAsTexture);
     UnloadRenderTexture(renderTexture);
 
     // Force Raylib to hand back desktop resolution if we were in fullscreen.
     CloseWindow();
-
-    return 0;
 }
+
+
+
+/*----------------------------------------------------------
+*   FUNCTION IMPLEMENTATION FOR ENGINE
+*///--------------------------------------------------------
 
 void FillScreen(const char ch, const uint8_t color)
 {
