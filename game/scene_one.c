@@ -14,17 +14,15 @@
 #define SPRITE_BOTTOM_BOUNDARY 179
 
 // Exported using C64Studio (.mapproject Export tile data as elements > Export method to C Array )
-const unsigned char tile_tree_chars[]={
+const char tile_tree_chars[]={
 0x01,0x02,0x03,0x04};
 
-const unsigned char tile_tree_colors[]={
-0x0D,0x0D,0x0D,0x0D};
+const uint8_t tile_tree_color = 0x0D;
 
-const unsigned char tile_rock_chars[]={
-0x00,0x05,0x06,0x07,0x08,0x09,0x0A,0x0B,0x0C};
+const char tile_rock_chars[]={
+0xff,0x05,0x06,0x07,0x08,0x09,0x0A,0x0B,0x0C};
 
-const unsigned char tile_rock_colors[]={
-0x08,0x08,0x09,0x09,0x09,0x09,0x09,0x09,0x09};
+const uint8_t tile_rock_color = 0x09;
 
 
 
@@ -144,7 +142,7 @@ void SceneOne_OnStart(void)
     LoadAsset(0x11U, PLAYFIELD_CHAR);
 
     FillScreen(0x00U, C64_MCWHITE, ENTIRE_SCREEN);
-    
+
     // Test that it's the correct memory area.
     PushCharImageToSwap(12, 24, 20, 1);
 
@@ -249,12 +247,11 @@ void SceneOne_OnPostRender(void)
     switch (randomT)
     {
         case 0:
-            DrawCharImage(tile_tree_chars, tile_tree_colors, randomX, randomY, 2, 2);
-            DrawC64ColorImage(tile_tree_colors, randomX, randomY, 2, 2);
+            // Demonstrate using DrawC64String to save time by not drawing the colours via an array either.
+            DrawC64String(tile_tree_chars, tile_tree_color, randomX, randomY, 2, 2);
             break;
         case 1:
-            DrawCharImage(tile_rock_chars, tile_rock_colors, randomX, randomY, 3, 3);
-            DrawC64ColorImage(tile_rock_colors, randomX, randomY, 3, 3);
+            DrawC64String(tile_rock_chars, tile_rock_color, randomX, randomY, 3, 3);
             break;
     }
 

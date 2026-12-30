@@ -263,7 +263,34 @@ void DestroyTask(const uint8_t taskID);
 */ 
 void SetTaskData(const uint8_t taskID, const uint8_t value, const uint8_t index);
 
-
+/*
+ * Draw a string using maximum coordinate constraints.
+ * You can use the size constraints to draw an image that is already lined up in memory as well, but this does all one colour instead of a colour array.
+ * WARNING: THE TEXT MUST BE UTF-8, NOT PETSCII.  NEEDS NULL TERMINATION.  
+ * If you're drawing an image instead of text, use FF as an empty spot instead of 00.
+ * Your char rom must be UTF-8 aligned!
+ */
+void DrawC64String(const char* string, const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
+// Draw a box of a single colour.  Useful for updating the flashing colour of an existing String on screen.
+void DrawC64ColorBox(const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
+/*
+ * Draw a char image using maximum coordinate constraints.
+ * This one lets you define a string of colours as well, very useful for taking in C array exports from C64Studio .mapprojects
+ * This can also be used to make your strings rainbow.
+ * WARNING: THE TEXT MUST BE UTF-8, NOT PETSCII.  NEEDS NULL TERMINATION.  
+ * Your char rom must be UTF-8 aligned!
+ */
+void DrawCharImage(const uint8_t* chars, const uint8_t* colors, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
+/*
+ * Draw an image's colours only using maximum coordinate constraints.
+ * Very useful for taking in C array exports from C64Studio .mapprojects
+ * Used for flashing an existing image's colours, such as if a tile takes damage.
+ */
+void DrawC64ColorImage(const uint8_t* colors, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
+// Push an entire image area to swap.  Very useful for growing tiles.
+void PushCharImageToSwap(const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
+// Pop an entire image from swap.  Very useful for restoring the background an image got placed on.
+void RestoreCharImage(const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
 
 
 
@@ -359,33 +386,6 @@ uint8_t GetC64Color(const uint8_t x, const uint8_t y);
 
 // Mostly used internally, but helpful to clear everything in the playfield as quick as possible.  Use ENTIRE_SCREEN to do the entire screen.
 void FillScreen(const char ch, const uint8_t color, const uint16_t untilPosition);
-
-/*
- * Draw a string using maximum coordinate constraints.
- * You can use the size constraints to draw an image as well, but this does all one colour instead of a colour array.
- * WARNING: THE TEXT MUST BE UTF-8, NOT PETSCII.  NEEDS NULL TERMINATION.  
- * Your char rom must be UTF-8 aligned!
- */
-void DrawC64String(const char* string, const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
-// Draw a box of a single colour.  Useful for updating the flashing colour of an existing String on screen.
-void DrawC64ColorBox(const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
-/*
- * Draw a char image using maximum coordinate constraints.
- * This one lets you define a string of colours as well, very useful for taking in C array exports from C64Studio .mapprojects
- * WARNING: THE TEXT MUST BE UTF-8, NOT PETSCII.  NEEDS NULL TERMINATION.  
- * Your char rom must be UTF-8 aligned!
- */
-void DrawCharImage(const uint8_t* chars, const uint8_t* colors, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
-/*
- * Draw an image's colours only using maximum coordinate constraints.
- * Very useful for taking in C array exports from C64Studio .mapprojects
- * Used for flashing an existing image's colours, such as if a tile takes damage.
- */
-void DrawC64ColorImage(const uint8_t* colors, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
-// Push an entire image area to swap.  Very useful for growing tiles.
-void PushCharImageToSwap(const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
-// Pop an entire image from swap.  Very useful for restoring the background an image got placed on.
-void RestoreCharImage(const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
 
 // Get current pressed key.
 bool GetC64KeyDown(const C64KeyCode keyCode);

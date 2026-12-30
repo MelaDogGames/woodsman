@@ -49,6 +49,8 @@ otherwise it will overlap memory outside of $5800-$7FFF
 FOLLOW THE TEMPLATES/ FOLDER FOR INSTRUCTIONS.
 This engine was designed for a relaxing, single screen experience,
 and thus is not a platforming or shooter engine that needs the scrolling.
+Char positions 00 and ff are invalid/empty spaces.
+Char position of 0 will null terminate on DrawC64String.
 
 ## Cross Platform Wrapper Features
 - [x] Joystick and Keyboard
