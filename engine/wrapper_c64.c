@@ -340,7 +340,7 @@ void UpdateSprite(const uint8_t slot, const uint8_t pointer, const uint16_t x, c
 {
     POKE(SCREEN_FRONT + SCREEN_SPRITE_START + (uint16_t)slot, pointer);
 
-    VIC.spr_pos[slot].x = (unsigned char) (x & 0xffU);
+    VIC.spr_pos[slot].x = (uint8_t)(x & 0xffU);
     VIC.spr_pos[slot].y = y;
     uint8_t x_hi = (uint8_t)((x & 0x0100U) >> (8 - slot));
     // Clear the bit first before setting it.  LLVM-MOS optimizes this.

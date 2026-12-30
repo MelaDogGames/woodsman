@@ -16,9 +16,13 @@ extern void OnPlatformClose(void);
 extern bool ShouldGameClose(void);
 
 
+
 /*----------------------------------------------------------
 *   INTERNAL DEFINES
 *///--------------------------------------------------------
+
+// Maybe for sprite multiplexing in the future...
+#define MAX_SPRITES 8
 
 typedef struct
 {
@@ -228,9 +232,9 @@ void PlaceTask(uint8_t taskID, TaskReadyCallback ready, TaskMethodCallback metho
     return;
 }
 
-void InitializeTaskData(const uint8_t taskID, const uint8_t (*data)[TASK_DATA_LENGTH])
+void SetTaskData(const uint8_t taskID, const uint8_t value, const uint8_t index)
 {
-    memcpy(taskPool.data[taskID], *data, sizeof(*data));
+    taskPool.data[taskID][index] = value;
 }
 
 void DestroyTask(const uint8_t taskID)
@@ -418,17 +422,18 @@ static TASK_READY_FN(WaitForFramesCallback)
 {
     // silence unused parameter errors.
     (void)taskID;
-    uint16_t targetFrames;
-    memcpy(&targetFrames, data, sizeof(targetFrames));
+    uint16_t targetFrames = (uint16_t)data[TASK_DATA_LENGTH - 2] | ((uint16_t)data[TASK_DATA_LENGTH - 1] << 8);
     return *frameCounter >= targetFrames;
 }
 
 TaskReadyCallback WaitForFrames(const uint8_t taskID, const uint16_t frames)
 {
     // Split uint16_t into bytes so >255 frames doesn't truncate
-    uint8_t buf[TASK_DATA_LENGTH] = { 0 };
-    memcpy(buf, &frames, sizeof(frames));
-    InitializeTaskData(taskID, &buf);
+    uint8_t lo = (uint8_t)(frames & 0xffU);
+    uint8_t hi = (uint8_t)((frames >> 8) & 0xffU);
+    // Let's put the data at the right side of the array so programmers have an easier time adding other data alongside.
+    SetTaskData(taskID, lo, TASK_DATA_LENGTH - 2);
+    SetTaskData(taskID, hi, TASK_DATA_LENGTH - 1);
     return WaitForFramesCallback;
 }
 

@@ -119,8 +119,12 @@ void PlaceTask(uint8_t taskID, TaskReadyCallback ready, TaskMethodCallback metho
 * WARNING: DO NOT USE IN ANY NMI/IRQ
 */ 
 void DestroyTask(const uint8_t taskID);
-// Optional.  Store some data inside of the task to pass it like parameters without messy templating.
-void InitializeTaskData(const uint8_t taskID, const uint8_t (*data)[TASK_DATA_LENGTH]);
+/*
+* Optional.  Store some data inside of the task to pass it like parameters without messy templating. 
+* WARNING: Index must be lower than TASK_DATA_LENGTH.
+* Especially useful for passing things like Sprite ID to a task so it knows what to check outside of its scope.
+*/ 
+void SetTaskData(const uint8_t taskID, const uint8_t value, const uint8_t index);
 
 // Turn on and off visible viewport
 void SetVICCharsEnabled(bool on);
