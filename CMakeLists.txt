@@ -145,7 +145,7 @@ add_custom_command(
     COMMAND "${CMAKE_COMMAND}"
             -DLLVM_NM=${LLVM_NM}
             -DELF_FILE=${GAME_RAW_PRG}.elf
-            -DOUT_FILE=${C64_OUT_DIR}/vice_debug_vectors.mon
+            -DOUT_FILE=${C64_OUT_DIR}/vice_debug_vectors.txt
             -P "${CMAKE_SOURCE_DIR}/cmake/extract_vectors.cmake"
     DEPENDS ${GAME_SRC}
             "${CMAKE_SOURCE_DIR}/game/link.ld"
