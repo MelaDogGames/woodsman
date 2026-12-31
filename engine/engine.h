@@ -107,6 +107,10 @@ typedef int16_t Fraction196;
 #define FRAC196_TO_INT(x)   ((int16_t)((x) >> FRAC196_SHIFT))
 // Pretty much only used for feeding hardware registers.
 #define FRAC196_TO_UINT(x) ((uint16_t)((uint16_t)(x) >> FRAC196_SHIFT))
+// Exact 8-bit Y extraction: 2 left shifts + high byte read (instead of 6 right shifts)
+#define FRAC196_TO_VIC_Y(x) ((uint8_t)(((uint16_t)(x) << 2) >> 8))
+// Exact 9-bit X extraction: keeps bit 14 (the 9th X bit / $D010 MSB) intact
+#define FRAC196_TO_VIC_X(x) ((uint16_t)(((uint16_t)(x) >> 6) & 0x1ffU))
 
 /*
 * Creates `name` (pointing to start of buffer) and `_fmt_cursor` (advancing write pointer)

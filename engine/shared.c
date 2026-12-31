@@ -196,8 +196,8 @@ void UpdateSprites(void)
     {
         if (enabled & 1)
         {
-            uint16_t x = FRAC196_TO_UINT(smoothSprites.x[i]) & 0x1ffU;
-            uint8_t y = (uint8_t)(FRAC196_TO_UINT(smoothSprites.y[i]) & 0xffU);
+            uint16_t x = FRAC196_TO_VIC_X(smoothSprites.x[i]);
+            uint8_t y = FRAC196_TO_VIC_Y(smoothSprites.y[i]);
 
             if (x & 0x0100U)
                 hi_x |= mask;
