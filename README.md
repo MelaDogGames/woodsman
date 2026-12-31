@@ -75,7 +75,7 @@ Char position of 0 will null terminate on DrawC64String.
 - [x] Scene Swapping
 - [x] Smooth Sprite Motion (1.9.6 Fraction add/subtract/convert)
 - [x] Format Num To String (no string.h)
-- [ ] AABB Collision
+- [ ] AABB Overlap ("roll your own system")
 - [ ] Menus
 
 ## (Not planned, for Woodsman doesn't need them)

@@ -173,6 +173,7 @@ void SceneOne_OnStart(void)
 }
 
 // Just input for now.
+// NOTE: Currently this demo takes about 9000-10000 cycles per frame.
 void SceneOne_OnUpdate(void)
 {
     // Inspired by Raylib's Bunnymark.  Fires before update.
@@ -200,6 +201,7 @@ void SceneOne_OnUpdate(void)
     }
 
     // NOTE: They disappear if you LoadSprites first before generating with SaveSprites.
+    // ESTIMATE: Costs about 2000 to 3000 cycles per frame. Needs investigating.
     for (uint8_t i = 0; i < MAX_SPRITES; i++)
     {
         // PAL visible screen starts at X = 24, Y = 50 (320 x 200 inner area).
@@ -238,9 +240,10 @@ void SceneOne_OnUpdate(void)
     }
 }
 
+// NOTE: Currently costs nearly 4000 cycles.  Needs serious investigating.
 void SceneOne_OnPostRender(void)
 {
-    // NOTE: Sprites will get updated BEFORE PostRender.
+    //NOTE: Sprites will get updated BEFORE PostRender.
     const uint8_t randomX = GetRandom8Bit() & 31;
     const uint8_t randomY = GetRandom8Bit() & 15;
     const uint8_t randomT = GetRandom8Bit() & 1;
