@@ -103,13 +103,6 @@ static void UpdateTasks(void)
 {
     isUpdating = true;
 
-    // We must guarantee that only tasks that existed this frame will get their timers incremented.
-    // Tasks that spawn mid task update will not increment.
-    for (uint8_t currentTask = 0; currentTask < taskCount; currentTask++)
-    {
-        
-    }
-
     // Because cleanups are deferred the task array will never shrink on a frame.
     // Thus we know for certain tasks that spawn new tasks (without swapping) will *always* place them
     // on an index outside of the old size.  So let's make sure we loop the old size, not the current.
