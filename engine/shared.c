@@ -22,8 +22,11 @@ extern bool ShouldGameClose(void);
 * You can manually control when sprites incur changes with this.  Saving performance the less updates you do.
 * Slot starts at 0.  There is no point in splitting off updates between x and y, 
 * because it would waste time to check if there's a difference between them.  Same with colour.
+* Lo and Hi were split up so the x write doesn't shift more times than needed.
 */
-extern void UpdateSpriteRegisters(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color);
+extern void UpdateSpriteRegistersLo(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color);
+extern void UpdateSpriteRegistersHi(const uint8_t xHi);
+extern uint8_t GetSpriteRegistersHi(void);
 
 /*----------------------------------------------------------
 *   INTERNAL DEFINES
@@ -186,17 +189,26 @@ void UpdateSprites(void)
     uint8_t enabled = GetSpritesEnabled();
     if (!enabled) return;
 
-    for (uint8_t i = 0; enabled; i++, enabled >>= 1)
+    uint8_t hi_x = GetSpriteRegistersHi();
+    uint8_t mask = 1;
+
+    for (uint8_t i = 0; enabled; i++, enabled >>= 1, mask <<= 1)
     {
         if (enabled & 1)
         {
-            // 9 bit X, no 6-bit fraction nor negative sign. Gets split later inside UpdateSpriteRegisters
             uint16_t x = FRAC196_TO_UINT(smoothSprites.x[i]) & 0x1ffU;
-            // 8 bit Y, no 6-bit fraction nor negative sign.
             uint8_t y = (uint8_t)(FRAC196_TO_UINT(smoothSprites.y[i]) & 0xffU);
-            UpdateSpriteRegisters(i, smoothSprites.pointer[i], x, y, smoothSprites.color[i]);
+
+            if (x & 0x0100U)
+                hi_x |= mask;
+            else
+                hi_x &= ~mask;
+
+            UpdateSpriteRegistersLo(i, smoothSprites.pointer[i], (uint8_t)x, y, smoothSprites.color[i]);
         }
     }
+
+    UpdateSpriteRegistersHi(hi_x);
 }
 
 

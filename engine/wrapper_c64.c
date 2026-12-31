@@ -343,17 +343,23 @@ uint8_t GetSpritesEnabled(void)
     return VIC.spr_ena;
 }
 
-void UpdateSpriteRegisters(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color)
+void UpdateSpriteRegistersLo(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color)
 {
-    POKE(SCREEN_FRONT + SCREEN_SPRITE_START + (uint16_t)slot, pointer);
+    POKE(SCREEN_FRONT + SCREEN_SPRITE_START + slot, pointer);
 
-    VIC.spr_pos[slot].x = (uint8_t)(x & 0xffU);
+    VIC.spr_pos[slot].x = x;
     VIC.spr_pos[slot].y = y;
-    uint8_t x_hi = (uint8_t)((x & 0x0100U) >> (8 - slot));
-    // Clear the bit first before setting it.  LLVM-MOS optimizes this.
-    VIC.spr_hi_x = (VIC.spr_hi_x & ~(1U << slot)) | x_hi;
-
     VIC.spr_color[slot] = color;
+}
+
+void UpdateSpriteRegistersHi(const uint8_t xHi)
+{
+    VIC.spr_hi_x = xHi;
+}
+
+uint8_t GetSpriteRegistersHi(void)
+{
+    return VIC.spr_hi_x;
 }
 
 // Fast 16-bit Xorshift (period 65535, no diagonal correlation on consecutive calls)

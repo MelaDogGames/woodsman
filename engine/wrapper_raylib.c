@@ -475,12 +475,40 @@ uint8_t GetSpritesEnabled(void)
     return enableMask;
 }
 
-void UpdateSpriteRegisters(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color)
+void UpdateSpriteRegistersLo(const uint8_t slot, const uint8_t pointer, const uint16_t x, const uint8_t y, const uint8_t color)
 {
     vicRam[frontScreenStart + SCREEN_SPRITE_START + slot] = pointer;
     spriteRenderRegisters[slot].x = x;
     spriteRenderRegisters[slot].y = y;
     spriteRenderRegisters[slot].color = color;
+}
+
+void UpdateSpriteRegistersHi(const uint8_t xHi)
+{
+    for (uint8_t i = 0; i < 8; i++)
+    {
+        if (xHi & (1U << i))
+        {
+            spriteRenderRegisters[i].x |= 0x0100U;
+        }
+        else
+        {
+            spriteRenderRegisters[i].x &= 0x00ffU;
+        }
+    }
+}
+
+uint8_t GetSpriteRegistersHi(void)
+{
+    uint8_t xHi = 0;
+    for (uint8_t i = 0; i < 8; i++)
+    {
+        if (spriteRenderRegisters[i].x & 0x0100U)
+        {
+            xHi |= (1U << i);
+        }
+    }
+    return xHi;
 }
 
 uint8_t GetRandom8Bit(void)

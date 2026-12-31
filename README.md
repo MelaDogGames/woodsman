@@ -13,8 +13,11 @@ I just don't know how to get CMake to execute DASM and build a project in the sa
 
 I also had it assist in figuring out the loops to get char and sprite graphics onto the Raylib screen using a RenderTexture.
 
+A lot of the optimizations that come with some of LLVM-MOS's hidden or difficult to understand quirks were AI assissted as well.
+I still directed it, for example, I enforced the 1.9.6 formatting for fixed point fractions.
+
 That said, the rest of the project (gameplay, Raylib integration), will all be human done, by me.  
-Now that the frustration is out of the way there's no need for Gemini beyond that point.
+Now that the frustration is out of the way Gemini is more of my "talk to check" thing, rather than a generator for everything.
 
 At the end of the day, the project's total AI contribution will be something closer to 30% in the code.  ART WILL NOT BE DONE WITH AI.
 
