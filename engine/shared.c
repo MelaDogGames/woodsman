@@ -273,33 +273,39 @@ int main(void)
     return 0;
 }
 
-bool CheckAABBToPool(const AABB sweepingAABB, const uint8_t firstIndex, const uint8_t lastIndex)
+bool CheckAABBToPool(const uint8_t sweepingIndex, const uint8_t firstIndex, const uint8_t lastIndex)
 {
     aabbHitCount = 0;
-    // TODO: backwards count iteration might be faster on 6502.  Consider for all algorithms.
-    for (uint8_t i = firstIndex; i < lastIndex; i++)
+
+    // Load once into registers/ZP so the inner loop never swaps index registers
+    const uint8_t sweepX0 = aabbSweepingPool.x0[sweepingIndex];
+    const uint8_t sweepX1 = aabbSweepingPool.x1[sweepingIndex];
+    const uint8_t sweepY0 = aabbSweepingPool.y0[sweepingIndex];
+    const uint8_t sweepY1 = aabbSweepingPool.y1[sweepingIndex];
+
+    for (uint8_t i = firstIndex; i <= lastIndex; i++)
     {
-        // Returns true if boxes overlap (inclusive bounds: x0 <= x1, y0 <= y1)
-        // Check order: reject on X first since X is already in hardware A and X registers!
-        if (sweepingAABB.x1 < aabbSweepingPool.x0[i]) 
+        // A's right < B's left
+        if (sweepX1 < aabbSweepingPool.x0[i]) 
         {
-            // A's right < B's left
             continue; 
         }
-        if (aabbSweepingPool.x1[i] < sweepingAABB.x0) 
+        // B's right < A's left
+        if (aabbSweepingPool.x1[i] < sweepX0) 
         {
-            continue; // B's right < A's left
+            continue; 
         }
-        if (sweepingAABB.y1 < aabbSweepingPool.y0[i]) 
+        // A's bottom < B's top
+        if (sweepY1 < aabbSweepingPool.y0[i]) 
         {
-            continue; // A's bottom < B's top
+            continue; 
         }
-        if (aabbSweepingPool.y1[i] < sweepingAABB.y0) 
+        // B's bottom < A's top
+        if (aabbSweepingPool.y1[i] < sweepY0) 
         {
-            continue; // B's bottom < A's top
+            continue; 
         }
 
-        // Collision detected!
         aabbHitPool[aabbHitCount] = i;
         aabbHitCount++;
     }

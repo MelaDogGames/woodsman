@@ -194,7 +194,7 @@ typedef int16_t Fraction196;
 */ 
 
 // Sweep the pool only once for an AABB you pass in, using the list chunk bounds provided.  Returns true if at least one thing found.
-bool CheckAABBToPool(const AABB sweepingAABB, const uint8_t firstIndex, const uint8_t lastIndex);
+bool CheckAABBToPool(const uint8_t sweepingIndex, const uint8_t firstIndex, const uint8_t lastIndex);
 // Get the amount of hits in the last AABB sweep.
 // TODO: on simple fetches like these, try putting "extern" of what they're looking at in the header and then defining them static inline in here.
 uint8_t GetAABBHitCount(void);
