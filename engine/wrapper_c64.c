@@ -284,11 +284,6 @@ void OnPlatformClose(void)
 *   FUNCTION IMPLEMENTATION FOR ENGINE_H
 *///--------------------------------------------------------
 
-char* NewFormattedString(void)
-{
-    return (char*)FORMATTED_STRING_BUFFER;
-}
-
 void FillScreen(const char ch, const uint8_t color, const uint16_t untilPosition)
 {
     memset((uint8_t*)SCREEN_FRONT, ch, untilPosition);

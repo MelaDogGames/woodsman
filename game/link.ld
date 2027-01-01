@@ -14,7 +14,7 @@ MEMORY {
     ram (rw) : ORIGIN = 0x0801, LENGTH = 0x4000 - 0x0801
 
     /* Give C stack 256 bytes to work with (we aren't using heap here much at all on 6502). Instead, fill it with structs of arrays. */
-    soa_ram (rw) : ORIGIN = 0xB000, LENGTH = 0x0F00
+    soa_ram (rw) : ORIGIN = 0xB000, LENGTH = 0xBF00 - 0xB000
 }
 
 INPUT(basic-header.o)

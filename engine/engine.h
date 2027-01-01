@@ -10,13 +10,15 @@
 *///--------------------------------------------------------
 
 // The max value is also a replacement for "return 0 on error/select all."  Theoretical maximum is 128.
-#define MAX_TASKS        16
+#define MAX_TASKS                 16
 // Task's temporary memory.  MUST BE POWER OF TWO FOR MAXIMUM SPEED
-#define TASK_DATA_LENGTH 4
+#define TASK_DATA_LENGTH          4
 // Maybe for sprite multiplexing in the future...
-#define MAX_SPRITES      8
+#define MAX_SPRITES               8
 // For the AABB sweeping pool.
-#define MAX_AABBS        32
+#define MAX_AABBS                 32
+// For the formatted string.
+#define MAX_FORMATTED_STRING_SIZE 1024
 
 
 
@@ -117,7 +119,7 @@ typedef int16_t Fraction196;
 *   Helper Macros
 *///--------------------------------------------------------
 
-// Specifically to help engineering memory out of the program file on compilation.
+// Specifically to help engineering memory out of the program file on compilation.  DO NOT ZERO INIT OR IT WILL BE IGNORED.
 #define SOA_POOL __attribute__((section(".soa_pools"), aligned(256)))
 
 // Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
@@ -146,8 +148,8 @@ typedef int16_t Fraction196;
 */ 
 #define NEW_FORMATTED_STRING(name) \
     { \
-        char* const name = NewFormattedString(); \
-        char* _fmt_cursor = name
+        char* _fmt_cursor = NewFormattedString(); \
+        const char* name = _fmt_cursor;
 // Append an 8 bit number as hex.
 #define APPEND_FORMATTED_HEX8(val)  _fmt_cursor = AppendFormattedHex8(_fmt_cursor, val)
 // Append an 8 bit number as dec.

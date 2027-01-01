@@ -71,9 +71,6 @@ typedef struct
 *   INTERNAL VARIABLES
 *///--------------------------------------------------------
 
-SOA_POOL static SmoothSprites smoothSprites = {0};
-
-SOA_POOL static TaskPool taskPool = {0};
 static uint8_t taskCount = 0;
 static bool isUpdating = false;
 static bool hasPendingDeletes = false;
@@ -85,11 +82,14 @@ static void (*onSceneUpdate)() = NULL;
 static void (*onScenePostRender)() = NULL;
 static void (*onSceneCleanup)() = NULL;
 
-SOA_POOL static AABBSweepingPool aabbSweepingPool = {0};
-SOA_POOL static uint8_t aabbHitPool[MAX_AABBS] = {0};
 static uint8_t aabbCount = 0;
 static uint8_t aabbHitCount = 0;
 
+SOA_POOL static SmoothSprites smoothSprites;
+SOA_POOL static TaskPool taskPool;
+SOA_POOL static AABBSweepingPool aabbSweepingPool;
+SOA_POOL static uint8_t aabbHitPool[MAX_AABBS];
+SOA_POOL static char formattedStringBuffer[MAX_FORMATTED_STRING_SIZE];
 
 
 /*----------------------------------------------------------
@@ -244,7 +244,7 @@ int main(void)
             DestroyTask(MAX_TASKS);
         }
 
-        // CALLBACK
+        // CALLBACK.  At this point, the sprite hardware registers are ready to build new AABB updates.  Or if you did them in post render, time to test them.
         onSceneUpdate();
 
         // Sprite velocity changes have finished.  Update them now.
@@ -253,10 +253,10 @@ int main(void)
         // Linked with extern depending on the platform
         OnPlatformDraw();
 
-        // The screen has finished drawing the previous sprite positions.  Draw them now.
+        // The screen has finished drawing the previous sprite positions (from BEFORE UpdateSpriteMovements).  Draw the new ones now.
         UpdateSprites();
 
-        // CALLBACK
+        // CALLBACK.  Great time to render new characters before the next frame starts.  Spawn new AABBs even.
         onScenePostRender();
     }
 
@@ -363,6 +363,11 @@ void CleanAABBPool(void)
 uint8_t GetAABBPoolCount(void)
 {
     return aabbCount;
+}
+
+char* NewFormattedString(void)
+{
+    return formattedStringBuffer;
 }
 
 // Writes 1 to 3 decimal digits (0..255) + '\0' and returns a pointer to the '\0'
@@ -526,8 +531,9 @@ void SwitchScene(void (*start)(void), void (*update)(void), void (*postRender)(v
     {
         // Clean up current scene immediately.
         onSceneCleanup();
-        // Empty the pool
+        // Empty the pools by force
         DestroyTask(MAX_TASKS);
+        CleanAABBPool();
     }
 
     hasBegunFirstScene = true;

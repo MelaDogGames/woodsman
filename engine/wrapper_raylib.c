@@ -62,8 +62,7 @@ static uint8_t saveRam[512] = {0};
 static uint8_t sidRam[12288] = {0};
 static uint8_t vicRam[16384] = {0};
 static uint8_t vicColorRam[1024] = {0};
-static uint8_t vicColorSwapRam[1024] = {0};
-static uint8_t formattedStringRam[1024] = {0};
+static uint8_t vicColorSwapRam[1024] = {0}; // Sits at the end of $C000 on a C64.
 
 static uint8_t vicAtlasPixels[128 * 1024]; // Temporary buffer.
 static Texture2D vicBankAsTexture = {0};
@@ -414,11 +413,6 @@ void OnPlatformClose(void)
 /*----------------------------------------------------------
 *   FUNCTION IMPLEMENTATION FOR ENGINE
 *///--------------------------------------------------------
-
-char* NewFormattedString(void)
-{
-    return formattedStringRam;
-}
 
 void FillScreen(const char ch, const uint8_t color, const uint16_t untilPosition)
 {
