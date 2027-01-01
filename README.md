@@ -3,31 +3,6 @@ An engine source code mostly designed for the C64 game Woodsman, which cross com
 I decided to make this public because this was the most frustrating assembly project I've ever had to deal with.  So many undocumented features...
 So here you go.  The collision, graphics, and sprite code on Raylib will help a lot too.
 
-# AI Usage Declaration
-Please note that getting Covert Bitops Loader to work with a crunched LLVM-MOS program was mostly Gemini-Google-spam.  
-Nobody discusses this topic enough online, and reaching out to the developer wasn't working out.  
-
-So I ended up needing its "research tooling" to figure out things.  
-
-Nearly all updates to CMakeLists.txt are Google's output...
-
-Though I did tweak it a heck of a lot.  I know 6502 assembly (as proven in loader/main.s).
-
-I also had it assist in figuring out the loops to get char and sprite graphics onto the Raylib screen using a RenderTexture.
-
-A lot of the optimizations that come with some of LLVM-MOS's hidden or difficult to understand quirks were AI assissted as well.
-I still directed it, for example, I enforced the 1.9.6 formatting for fixed point fractions.
-
-That said, the rest of the project (gameplay, Raylib integration), will all be human done, by me.  
-Now that the frustration is out of the way Gemini is more of my "talk to check" thing, rather than a generator for everything.
-
-At the end of the day, the project's total AI contribution will be something closer to 30% in the code.  ART WILL NOT BE DONE WITH AI.
-
-For that reason AI commit requests will kindly be asked to be just as careful as me.  
-Do not Pull Request if it's not thoroughly tested, and already flexible.  I will reject Gemini Bombs.  
-
-Use AI responsibly, and be honest!
-
 # Dependencies
 Most dependencies are pulled with `git submodule update --recursive` in here, but some are either no-brainers, or too big to deal with:
 
@@ -56,7 +31,7 @@ FOLLOW THE TEMPLATES/ FOLDER FOR INSTRUCTIONS.
 This engine was designed for a relaxing, single screen experience,
 and thus is not a platforming or shooter engine that needs the scrolling.
 Char positions 00 and ff are invalid/empty spaces.
-Char position of 0 will null terminate on DrawC64String.
+Char position of 0 will null terminate on DrawC64String.  So FF is a better "nothing"
 
 ## Cross Platform Wrapper Features
 - [x] Joystick and Keyboard
@@ -91,6 +66,31 @@ Char position of 0 will null terminate on DrawC64String.
 - [ ] Sprite Multiplexing
 - [ ] Hi-Res
 - [ ] Code Chainloading
+
+# AI Usage Declaration
+Please note that getting Covert Bitops Loader to work with a crunched LLVM-MOS program was mostly Gemini-Google-spam.  
+Nobody discusses this topic enough online, and reaching out to the developer wasn't working out.  
+
+So I ended up needing its "research tooling" to figure out things.  
+
+Nearly all updates to CMakeLists.txt are Google's output...
+
+Though I did tweak it a heck of a lot.  I know 6502 assembly (as proven in loader/main.s).
+
+I also had it assist in figuring out the loops to get char and sprite graphics onto the Raylib screen using a RenderTexture.
+
+A lot of the optimizations that come with some of LLVM-MOS's hidden or difficult to understand quirks were AI assissted as well.
+I still directed it, for example, I enforced the 1.9.6 formatting for fixed point fractions.
+
+That said, the rest of the project (gameplay, Raylib integration), will all be human done, by me.  
+Now that the frustration is out of the way Gemini is more of my "talk to check" thing, rather than a generator for everything.
+
+At the end of the day, the project's total AI contribution will be something closer to 30% in the code.  ART WILL NOT BE DONE WITH AI.
+
+For that reason AI commit requests will kindly be asked to be just as careful as me.  
+Do not Pull Request if it's not thoroughly tested, and already flexible.  I will reject Gemini Bombs.  
+
+Use AI responsibly, and be honest!
 
 # C64 Memory Map
 - $0000 - $01FF system mem. 
