@@ -150,6 +150,9 @@ void SceneOne_OnStart(void)
 
     DrawC64String("WELCOME TO WOODSMAN ENGINE.\n THIS IS AN EXAMPLE!", C64_MCWHITE, 5, 20, 30, 2);
     DrawC64String("YOU CAN'T SEE ME!", C64_MCWHITE, 12, 24, 20, 1);
+    // Bring back the zeroed memory from swap to delete the "you can't see me!" text.
+    // Costs around 1000 cycles.
+    RestoreCharImage(12, 24, 20, 1);
 
     SetBorderColor(C64_LIGHTBLUE);
     SetSpriteMulticolors(C64_RED, C64_BLUE);
@@ -173,7 +176,7 @@ void SceneOne_OnStart(void)
 }
 
 // Just input for now.
-// NOTE: Currently this demo takes about 9000-10000 cycles per frame.
+// NOTE: Currently this demo takes about 8000 cycles per frame.
 void SceneOne_OnUpdate(void)
 {
     // Inspired by Raylib's Bunnymark.  Fires before update.
@@ -200,47 +203,46 @@ void SceneOne_OnUpdate(void)
         SwitchScene(&SceneTwo_OnStart, &SceneTwo_OnUpdate, &SceneTwo_OnPostRender, &SceneTwo_OnCleanup);
     }
 
+    // PAL visible screen starts at X = 24, Y = 50 (320 x 200 inner area).
+    // Standard sprites are 24 x 21 px, so right edge is 24 + 320 - 24 = 320.
+    const Fraction196 leftBound   = CreateFraction196(24, 0);
+    const Fraction196 rightBound  = CreateFraction196(320, 0);
+    const Fraction196 topBound    = CreateFraction196(50, 0);
+    const Fraction196 bottomBound = CreateFraction196(SPRITE_BOTTOM_BOUNDARY, 0); 
+
     // NOTE: They disappear if you LoadSprites first before generating with SaveSprites.
-    // ESTIMATE: Costs about 2000 to 3000 cycles per frame. Needs investigating.
+    // Costs about 1500 cycles per frame.
     for (uint8_t i = 0; i < MAX_SPRITES; i++)
     {
-        // PAL visible screen starts at X = 24, Y = 50 (320 x 200 inner area).
-        // Standard sprites are 24 x 21 px, so right edge is 24 + 320 - 24 = 320.
-        const Fraction196 leftBound   = CreateFraction196(24, 0);
-        const Fraction196 rightBound  = CreateFraction196(320, 0);
-        const Fraction196 topBound    = CreateFraction196(50, 0);
-        const Fraction196 bottomBound = CreateFraction196(SPRITE_BOTTOM_BOUNDARY, 0); 
-
-        Fraction196 x = GetSpritePositionX(i);
-        Fraction196 y = GetSpritePositionY(i);
-        Fraction196 xSpeed = GetSpriteVelocityX(i);
-        Fraction196 ySpeed = GetSpriteVelocityY(i);
-
+        const Fraction196 x = GetSpritePositionX(i);
         if (x <= leftBound)
         {
             SetSpritePositionX(i, leftBound);
-            SetSpriteVelocityX(i, -xSpeed);
+            SetSpriteVelocityX(i, -GetSpriteVelocityX(i));
         }
         else if (x >= rightBound)
         {
             SetSpritePositionX(i, rightBound);
-            SetSpriteVelocityX(i, -xSpeed);
+            SetSpriteVelocityX(i, -GetSpriteVelocityX(i));
         }
 
+        const Fraction196 y = GetSpritePositionY(i);
         if (y <= topBound)
         {
             SetSpritePositionY(i, topBound);
-            SetSpriteVelocityY(i, -ySpeed);
+            SetSpriteVelocityY(i, -GetSpriteVelocityY(i));
         }
         else if (y >= bottomBound)
         {
             SetSpritePositionY(i, bottomBound);
-            SetSpriteVelocityY(i, -ySpeed);
+            SetSpriteVelocityY(i, -GetSpriteVelocityY(i));
         }
     }
+
+    // After this a loop moves all the sprites then puts them into registers, costing around 3000 cycles. 
+    // You can save cycles by having some sprites disabled.
 }
 
-// NOTE: Currently costs nearly 4000 cycles.  Needs serious investigating.
 void SceneOne_OnPostRender(void)
 {
     //NOTE: Sprites will get updated BEFORE PostRender.
@@ -248,24 +250,22 @@ void SceneOne_OnPostRender(void)
     const uint8_t randomY = GetRandom8Bit() & 15;
     const uint8_t randomT = GetRandom8Bit() & 1;
 
-    // You usually won't need to DrawC64ColorImage immediately after DrawC64CharImage.
-    // We just do so here to demonstrate that it works.
     switch (randomT)
     {
         case 0:
             // Demonstrate using DrawC64String to save time by not drawing the colours via an array either.
+            // Costs exactly 602 cycles
             DrawC64String(tile_tree_chars, tile_tree_color, randomX, randomY, 2, 2);
             break;
         case 1:
+            // Costs 834 cycles
             DrawC64String(tile_rock_chars, tile_rock_color, randomX, randomY, 3, 3);
             break;
     }
 
     // Updates the existing message on screen with a random multicolour.
+    // Most expensive, nearly 2500 cycles.
     DrawC64ColorBox((GetRandom8Bit() & 7) + 8, 5, 20, 30, 2);
-
-    // Bring back the zeroed memory from swap to delete the "you can't see me!" text.
-    RestoreCharImage(12, 24, 20, 1);
 }
 
 void SceneOne_OnCleanup(void)

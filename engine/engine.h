@@ -292,27 +292,29 @@ void SetTaskData(const uint8_t taskID, const uint8_t value, const uint8_t index)
  * WARNING: THE TEXT MUST BE UTF-8, NOT PETSCII.  NEEDS NULL TERMINATION.  
  * If you're drawing an image instead of text, use FF as an empty spot instead of 00.
  * Your char rom must be UTF-8 aligned!
+ * COST: Somewhere around 400 cycles of overhead, with 50 cycles per character it needs to draw.
  */
 void DrawC64String(const char* string, const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
-// Draw a box of a single colour.  Useful for updating the flashing colour of an existing String on screen.
+// Draw a box of a single colour.  Useful for updating the flashing colour of an existing String on screen.  Similar cycle cost to String.
 void DrawC64ColorBox(const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
 /*
  * Draw a char image using maximum coordinate constraints.
  * This one lets you define a string of colours as well, very useful for taking in C array exports from C64Studio .mapprojects
  * This can also be used to make your strings rainbow.
- * WARNING: THE TEXT MUST BE UTF-8, NOT PETSCII.  NEEDS NULL TERMINATION.  
  * Your char rom must be UTF-8 aligned!
+ * COST: around 500 cycles overhead, around 80 cycles per character.
  */
 void DrawCharImage(const uint8_t* chars, const uint8_t* colors, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
 /*
  * Draw an image's colours only using maximum coordinate constraints.
  * Very useful for taking in C array exports from C64Studio .mapprojects
  * Used for flashing an existing image's colours, such as if a tile takes damage.
+ * COST: Similar to String.
  */
 void DrawC64ColorImage(const uint8_t* colors, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
-// Push an entire image area to swap.  Very useful for growing tiles.
+// Push an entire image area to swap.  Very useful for growing tiles.  Costs twice as much as DrawCharImage.
 void PushCharImageToSwap(const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
-// Pop an entire image from swap.  Very useful for restoring the background an image got placed on.
+// Pop an entire image from swap.  Very useful for restoring the background an image got placed on.  Costs twice as much as DrawCharImage.
 void RestoreCharImage(const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
 
 

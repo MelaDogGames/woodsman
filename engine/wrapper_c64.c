@@ -62,6 +62,7 @@
 }
 
 // Map directly to the Y addressing mode by putting the row directly in a zero page pair.
+// NOT VOLATILE, do not use on register reads.
 #define MAKE_PTR(lo, hi) ((volatile uint8_t *)((uint16_t)(lo) | ((uint16_t)(hi) << 8)))
 
 
