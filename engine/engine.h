@@ -15,6 +15,8 @@
 #define TASK_DATA_LENGTH 4
 // Maybe for sprite multiplexing in the future...
 #define MAX_SPRITES      8
+// For the AABB sweeping pool.
+#define MAX_AABBS        32
 
 
 
@@ -66,14 +68,30 @@
 *   Typedefs
 *///--------------------------------------------------------
 
+/*
+* Used for passing around 8-bit AABB information.
+* As it turns out, LLVM-MOS has a "sweet spot" for passing values 4 bytes wide.
+* Even if it was passed as four separate parameters, it would still end up
+* loaded into registers A, X, RC2 and RC3.
+*/ 
+typedef struct
+{
+    uint8_t x0;
+    uint8_t x1;
+    uint8_t y0;
+    uint8_t y1;
+} AABB;
+
 // The only keycodes we needed for Woodsman.  Add more if you need more.
-typedef enum {
+typedef enum 
+{
     C64_KEY_RIGHT_SHIFT = 0x34,
     C64_KEY_SPACE = 0x3C
 } C64KeyCode;
 
 // For diagonals, check multiple.
-typedef enum {
+typedef enum 
+{
     C64_JOY_NONE = 0x00,
     C64_JOY_UP = 0x01,
     C64_JOY_DOWN = 0x02,
@@ -86,19 +104,28 @@ typedef bool TaskReadyFn(uint8_t* data, const uint8_t taskID, uint16_t* frameCou
 typedef void TaskMethodFn(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter);
 typedef void TaskTransitionFn(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter);
 
-// Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
-#define TASK_READY_FN(name) bool name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
-// Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
-#define TASK_METHOD_FN(name) void name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
-// Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
-#define TASK_TRANSITION_FN(name) void name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
-
 typedef TaskReadyFn* TaskReadyCallback;
 typedef TaskMethodFn* TaskMethodCallback;
 typedef TaskTransitionFn* TaskTransitionCallback;
 
 // Make it known your intention is a fixed point value compatible with sprite positions in the VIC.
 typedef int16_t Fraction196;
+
+
+
+/*----------------------------------------------------------
+*   Helper Macros
+*///--------------------------------------------------------
+
+// Specifically to help engineering memory out of the program file on compilation.
+#define SOA_POOL __attribute__((section(".soa_pools"), aligned(256)))
+
+// Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
+#define TASK_READY_FN(name) bool name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
+// Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
+#define TASK_METHOD_FN(name) void name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
+// Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
+#define TASK_TRANSITION_FN(name) void name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
 
 #define FRAC196_SHIFT 6
 #define FRAC196_MASK  0x3F
@@ -153,10 +180,41 @@ typedef int16_t Fraction196;
 #define END_NEW_TASK \
     }
 
+
+
 /*----------------------------------------------------------
 *   Shared API Functions
 *///--------------------------------------------------------
 
+/*
+* Since it's very unoptimal for us to constantly check the status of things,
+* instead we'll have the programmer roll their own collision system loop.
+* The best way to do the AABB creation is with the GetSpriteRegsiterXLowRes and GetSpriteRegisterY
+* Because that results in an easy 8-bit AABB build, which is light on maths cycles on the 6502.
+*/ 
+
+// Sweep the pool only once for an AABB you pass in, using the list chunk bounds provided.  Returns true if at least one thing found.
+bool CheckAABBToPool(const AABB sweepingAABB, const uint8_t firstIndex, const uint8_t lastIndex);
+// Get the amount of hits in the last AABB sweep.
+// TODO: on simple fetches like these, try putting "extern" of what they're looking at in the header and then defining them static inline in here.
+uint8_t GetAABBHitCount(void);
+// Get who the AABB that was hit belongs to (as an ID in the Pool).
+uint8_t GetAABBIndexFromHit(const uint8_t hitIndex);
+// Add a new AABB to the sweeping pool.
+uint8_t AddAABBToPool(const AABB poolValue);
+// Set the AABB in the pool to a new position.  Avoids messing with stack length.
+// TODO: Now that I know about the register order thing let's check if anything else needs structs or byte ordering.
+void UpdateAABBInPool(const AABB poolValue, const uint8_t index);
+/*
+* Remove an AABB from the pool using pop-and-swap.  
+* Returns false if there are no more aabbs in the pool.
+* You can use GetAABBPoolCount to get the "old index" since it's minus one anyway.
+*/ 
+bool RemoveAABBFromPool(const uint8_t index);
+// Reset the stack pointer to 0.  Leaves garbage behind.  Same approach as the task pool to reduce reset times.
+void CleanAABBPool(void);
+// Get how many AABBs are currently in the pool.
+uint8_t GetAABBPoolCount(void);
 
 // REQUIRED FOR FORMATTED STRING APPENDING.  WARNING: ERASES OLD STRING.
 char* NewFormattedString(void);
@@ -226,14 +284,18 @@ Fraction196 CreateFraction196(const int16_t whole, const uint8_t frac);
 // NOTE: The API has massively changed here.  It is no longer permitted to set the registers directly, use the built in API instead.
 // It's designed this way so you don't have to worry about accessing the Struct of Arrays yourself, which is an unusual pattern for newer C devs.
 
-// Get sprite velocity in Fraction196.  Useful for acceleration or deceleration, or physics checks.
+// Get sprite velocity in Fraction196.  Useful for acceleration or deceleration.
 Fraction196 GetSpriteVelocityX(const uint8_t slot);
-// Get sprite velocity in Fraction196.  Useful for acceleration or deceleration, or physics checks.
+// Get sprite velocity in Fraction196.  Useful for acceleration or deceleration.
 Fraction196 GetSpriteVelocityY(const uint8_t slot);
-// Get sprite position in Fraction196.  Useful for physics checks.
+// Get sprite position in Fraction196.  Useful for velocity changes.
 Fraction196 GetSpritePositionX(const uint8_t slot);
-// Get sprite position in Fraction196.  Useful for physics checks.
+// Get sprite position in Fraction196.  Useful for velocity changes.
 Fraction196 GetSpritePositionY(const uint8_t slot);
+// Gets a sprite colour, useful for detecting rarity.
+uint8_t GetSpriteColor(const uint8_t slot);
+// Gets a sprite pointer, useful for detecting attack state.
+uint8_t GetSpritePointer(const uint8_t slot);
 // Move a sprite smoothly using Fraction196.  Split between X and Y for optimization and convenience.
 void SetSpriteVelocityX(const uint8_t slot, const Fraction196 xSpeed);
 // Move a sprite smoothly using Fraction196.  Split between X and Y for optimization and convenience.
@@ -333,6 +395,13 @@ void StopSID(void);
 void SetSpritesEnabled(const uint8_t enableMask);
 // Used to restore the state after a load or save, or checking during sprite updates.
 uint8_t GetSpritesEnabled(void);
+/*
+* Resolution halved for the purpose of collision detection coordinates.  Build an AABB off of this.
+* Perfectly fine for multicolor sprites since they're two wide anyway.
+*/
+uint8_t GetSpriteRegisterXLowRes(const uint8_t slot);
+// Remains full resolution so the bottom of the actor is pixel perfect.
+uint8_t GetSpriteRegisterY(const uint8_t slot);
 
 // Turn on and off visible viewport
 void SetVICCharsEnabled(bool on);

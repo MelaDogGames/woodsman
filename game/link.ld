@@ -12,6 +12,9 @@ MEMORY {
 
     /* Don't let the program cross into the intended VIC space ($4000 - $7FFF).  Error if too big. */
     ram (rw) : ORIGIN = 0x0801, LENGTH = 0x4000 - 0x0801
+
+    /* Give C stack 256 bytes to work with (we aren't using heap here much at all on 6502). Instead, fill it with structs of arrays. */
+    soa_ram (rw) : ORIGIN = 0xB000, LENGTH = 0x0F00
 }
 
 INPUT(basic-header.o)
@@ -24,6 +27,10 @@ SECTIONS {
     .basic_header : { *(.basic_header) } >ram
 
     INCLUDE c.ld
+
+    .soa_pools (NOLOAD) : {
+        *(.soa_pools*)
+    } > soa_ram
 }
 
 /* Initial soft stack pointer (__rc0/__rc1) set so it never touches the resident loader at $C000, growing downward toward $B000 */

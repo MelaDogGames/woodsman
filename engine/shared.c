@@ -33,7 +33,7 @@ extern uint8_t GetSpriteRegistersHi(void);
 *///--------------------------------------------------------
 
 // Believe it or not LLVM-MOS actually optimizes this down plenty.  This would not be optimal in other compilers.
-// sizeof() is 10 on 6502.
+// size of each entry is 10 on 6502.
 typedef struct
 {
     TaskReadyCallback onReady[MAX_TASKS];
@@ -44,6 +44,7 @@ typedef struct
     bool destroyDeferred[MAX_TASKS];
 } TaskPool;
 
+// size of each entry is 10 on 6502.
 typedef struct
 {
     Fraction196 x[MAX_SPRITES];
@@ -54,15 +55,25 @@ typedef struct
     uint8_t color[MAX_SPRITES];
 } SmoothSprites;
 
+// Gets torn apart into Struct of Arrays format for 6502 speed.
+// size of each entry is 4 on 6502.
+typedef struct
+{
+    uint8_t x0[MAX_AABBS];
+    uint8_t x1[MAX_AABBS];
+    uint8_t y0[MAX_AABBS];
+    uint8_t y1[MAX_AABBS];
+} AABBSweepingPool;
+
 
 
 /*----------------------------------------------------------
 *   INTERNAL VARIABLES
 *///--------------------------------------------------------
 
-__attribute__((aligned(256))) static SmoothSprites smoothSprites = {0};
+SOA_POOL static SmoothSprites smoothSprites = {0};
 
-__attribute__((aligned(256))) static TaskPool taskPool = {0};
+SOA_POOL static TaskPool taskPool = {0};
 static uint8_t taskCount = 0;
 static bool isUpdating = false;
 static bool hasPendingDeletes = false;
@@ -74,7 +85,10 @@ static void (*onSceneUpdate)() = NULL;
 static void (*onScenePostRender)() = NULL;
 static void (*onSceneCleanup)() = NULL;
 
-
+SOA_POOL static AABBSweepingPool aabbSweepingPool = {0};
+SOA_POOL static uint8_t aabbHitPool[MAX_AABBS] = {0};
+static uint8_t aabbCount = 0;
+static uint8_t aabbHitCount = 0;
 
 
 
@@ -259,6 +273,92 @@ int main(void)
     return 0;
 }
 
+bool CheckAABBToPool(const AABB sweepingAABB, const uint8_t firstIndex, const uint8_t lastIndex)
+{
+    aabbHitCount = 0;
+    // TODO: backwards count iteration might be faster on 6502.  Consider for all algorithms.
+    for (uint8_t i = firstIndex; i < lastIndex; i++)
+    {
+        // Returns true if boxes overlap (inclusive bounds: x0 <= x1, y0 <= y1)
+        // Check order: reject on X first since X is already in hardware A and X registers!
+        if (sweepingAABB.x1 < aabbSweepingPool.x0[i]) 
+        {
+            // A's right < B's left
+            continue; 
+        }
+        if (aabbSweepingPool.x1[i] < sweepingAABB.x0) 
+        {
+            continue; // B's right < A's left
+        }
+        if (sweepingAABB.y1 < aabbSweepingPool.y0[i]) 
+        {
+            continue; // A's bottom < B's top
+        }
+        if (aabbSweepingPool.y1[i] < sweepingAABB.y0) 
+        {
+            continue; // B's bottom < A's top
+        }
+
+        // Collision detected!
+        aabbHitPool[aabbHitCount] = i;
+        aabbHitCount++;
+    }
+
+    return (aabbHitCount > 0);
+}
+
+uint8_t GetAABBIndexFromHit(const uint8_t hitIndex)
+{
+    return aabbHitPool[hitIndex];
+}
+
+uint8_t AddAABBToPool(const AABB poolValue)
+{
+    aabbSweepingPool.x0[aabbCount] = poolValue.x0;
+    aabbSweepingPool.x1[aabbCount] = poolValue.x1;
+    aabbSweepingPool.y0[aabbCount] = poolValue.y0;
+    aabbSweepingPool.y1[aabbCount] = poolValue.y1;
+
+    const uint8_t newIndex = aabbCount;
+    aabbCount++;
+    return newIndex;
+}
+
+void UpdateAABBInPool(const AABB poolValue, const uint8_t index)
+{
+    aabbSweepingPool.x0[index] = poolValue.x0;
+    aabbSweepingPool.x1[index] = poolValue.x1;
+    aabbSweepingPool.y0[index] = poolValue.y0;
+    aabbSweepingPool.y1[index] = poolValue.y1;
+}
+
+bool RemoveAABBFromPool(const uint8_t index)
+{
+    aabbCount--;
+
+    if (aabbCount == 0)
+    {
+        return false;
+    }
+
+    aabbSweepingPool.x0[index] = aabbSweepingPool.x0[aabbCount];
+    aabbSweepingPool.x1[index] = aabbSweepingPool.x1[aabbCount];
+    aabbSweepingPool.y0[index] = aabbSweepingPool.y0[aabbCount];
+    aabbSweepingPool.y1[index] = aabbSweepingPool.y1[aabbCount];
+
+    return true;
+}
+
+void CleanAABBPool(void)
+{
+    aabbCount = 0;
+}
+
+uint8_t GetAABBPoolCount(void)
+{
+    return aabbCount;
+}
+
 // Writes 1 to 3 decimal digits (0..255) + '\0' and returns a pointer to the '\0'
 char* AppendFormattedDec8(char* buf, uint8_t val)
 {
@@ -402,6 +502,16 @@ void SetSpritePointer(const uint8_t slot, const uint8_t pointer)
 void SetSpriteColor(const uint8_t slot, const uint8_t color)
 {
     smoothSprites.color[slot] = color;
+}
+
+uint8_t GetSpritePointer(const uint8_t slot)
+{
+    return smoothSprites.pointer[slot];
+}
+
+uint8_t GetSpriteColor(const uint8_t slot)
+{
+    return smoothSprites.color[slot];
 }
 
 void SwitchScene(void (*start)(void), void (*update)(void), void (*postRender)(void), void (*cleanup)(void))

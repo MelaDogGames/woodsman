@@ -12,21 +12,23 @@
 *///--------------------------------------------------------
 
 // These are used by one byte pokes, so no need to volatile pointer them.
-#define CPU_DDR  (0x00U)
-#define CPU_PORT (0x01U)
-#define KERNAL_BASIC_ON (0x37U)
-#define KERNAL_BASIC_OFF (0x35U)
-#define KERNAL_ON_NO_BASIC (0x36U)
-#define SCREEN_FRONT (0x4000U)
-#define SCREEN_BACK (0x4400U)
-#define COLOR_FRONT (0xd800U)
+#define CPU_DDR                         0x00U
+#define CPU_PORT                        0x01U
+#define KERNAL_BASIC_ON                 0x37U
+#define KERNAL_BASIC_OFF                0x35U
+#define KERNAL_ON_NO_BASIC              0x36U
+#define SCREEN_FRONT                    0x4000U
+#define SCREEN_BACK                     0x4400U
+#define COLOR_FRONT                     0xd800U
 // Now provided by loader.s symbols so we don't waste all that space ahead of it.
-//#define COLOR_BACK (0xb000U) 
-#define CHAR_MENU (0x4800U)
-#define CHAR_LEVEL (0x5000U)
-#define SAVE_START (0x0400U)
-#define VIC_CURRENTCHAR_MENU (0x02U)
-#define VIC_CURRENTCHAR_PLAYFIELD (0x04U)
+//#define COLOR_BACK (0xcb00U) 
+#define CHAR_MENU                       0x4800U
+#define CHAR_LEVEL                      0x5000U
+// Used to be allocated by loader.s, but as it turns out, loader.s only has 256 bytes left.  Let's support huge 1KB paragraphs.
+#define FORMATTED_STRING_BUFFER         0xb000U
+#define SAVE_START                      0x0400
+#define VIC_CURRENTCHAR_MENU            0x02U
+#define VIC_CURRENTCHAR_PLAYFIELD       0x04U
 
 #define VIC_DEN (0x10U)
 
@@ -84,6 +86,8 @@ extern bool ShouldGameClose(void);
 *///--------------------------------------------------------
 
 // Bit lookup table to avoid slow runtime bit-shifting on the 6502
+// These lookup tables total to 133 bytes.  Let's make sure there's no boundary cross.
+__attribute__((aligned(256)))
 NO_ZP_RODATA static const uint8_t BIT_MASK[8] = {
     0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80
 };
@@ -524,4 +528,17 @@ uint8_t GetC64Color(const uint8_t x, const uint8_t y)
 {
     const uint8_t lo = rowLo[y];
     return MAKE_PTR(lo, colFrontRowHi[y])[x];
+}
+
+uint8_t GetSpriteRegisterY(const uint8_t slot)
+{
+    return VIC.spr_pos[slot].y;
+}
+
+uint8_t GetSpriteRegisterXLowRes(const uint8_t slot)
+{
+    const uint8_t mask = BIT_MASK[slot];
+    const uint8_t hi_bit = (VIC.spr_hi_x & mask) ? 0x80u : 0x00u;
+
+    return (uint8_t)((VIC.spr_pos[slot].x >> 1) | hi_bit);
 }

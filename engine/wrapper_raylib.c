@@ -747,3 +747,13 @@ void SetVICCharsEnabled(bool on)
 {
     screenVisible = on;
 }
+
+uint8_t GetSpriteRegisterY(const uint8_t slot)
+{
+    return spriteRenderRegisters[slot].y;
+}
+
+uint8_t GetSpriteRegisterXLowRes(const uint8_t slot)
+{
+    return (spriteRenderRegisters[slot].x >> 1);
+}

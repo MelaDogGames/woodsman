@@ -58,6 +58,7 @@ Char position of 0 will null terminate on DrawC64String.  So FF is a better "not
 
 ## (Not planned, for Woodsman doesn't need them)
 - [ ] Sprite Targeting (task system "cross reference" update)
+- [ ] Tile collision checks (use AABB instead)
 - [ ] Indexed Map Rendering
 - [ ] True Double Buffering
 - [ ] Hardware Scrolling

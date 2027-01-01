@@ -151,8 +151,6 @@ LoaderEndOfCode = *
 depackBuffer:   ds.b 256
 
 ; Used later by the swap buffer routines in wrapper_c64.c
+; Usually ends up at $cb00, which makes it finish at $ceff
     align 256
 COLOR_BACK:     ds.b 1024
-
-    align 256
-FORMATTED_STRING_BUFFER: ds.b 1024
