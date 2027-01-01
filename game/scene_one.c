@@ -13,6 +13,12 @@
 // Don't let sprites approach the split line to reduce badlines.
 #define SPRITE_BOTTOM_BOUNDARY 179
 
+// Sprites take slots 0-7.
+#define AABB_BORDER_TOP_INDEX 8
+#define AABB_BORDER_LEFT_INDEX 9
+#define AABB_BORDER_RIGHT_INDEX 10
+#define AABB_BORDER_BOTTOM_INDEX 11
+
 // Exported using C64Studio (.mapproject Export tile data as elements > Export method to C Array )
 const char tile_tree_chars[]={
 0x01,0x02,0x03,0x04};
@@ -167,7 +173,21 @@ void SceneOne_OnStart(void)
         SetSpritePointer(i, 0xf8U + i);
         SetSpritePositionX(i, CreateFraction196(150, 0));
         SetSpritePositionY(i, CreateFraction196(150, 0));
+        AddAABBToPool(MAKE_AABB(SPRITE_HALFRES_X(150), 150, SPRITE_HALFRES_X(174), 171));
     }
+
+    // Add screen border as AABBs.
+    // PAL visible screen starts at X = 24, Y = 50 (320 x 200 inner area).
+    // Standard sprites are 24 x 21 px, so right edge is 24 + 320 - 24 = 320.
+    // HBlank is 160 wide (the right hand side of the border show up there)
+    // Bottom border is not a hardware blank.  It stretches down 50 lines past 250.  However, AABBs clamp to 255!
+    // A smart programmer wouldn't do this.  A smart programmer would check boundaries themselves.  
+    // But this is a benchmark of what happens with extremely sized aabbs.
+    AddAABBToPool(MAKE_AABB(0, 0, SPRITE_HALFRES_X(320 + 24 + 160 - 1), 50 - 1)); // AABB_BORDER_TOP_INDEX
+    AddAABBToPool(MAKE_AABB(0, 50, SPRITE_HALFRES_X(24 - 1), 255)); // AABB_BORDER_LEFT_INDEX
+    AddAABBToPool(MAKE_AABB(SPRITE_HALFRES_X(320 + 24), 50, SPRITE_HALFRES_X(320 + 24 + 160 - 1), 255)); // AABB_BORDER_RIGHT_INDEX
+    // The last AABB also takes the menu into account, which starts at SPLIT_LINE.
+    AddAABBToPool(MAKE_AABB(SPRITE_HALFRES_X(24), SPLIT_LINE, SPRITE_HALFRES_X(24 + 320 - 1), 255)); // AABB_BORDER_BOTTOM_INDEX
 
     // Stops sprites showing up in the old position for a partial frame.
     NEW_TASK(WaitForFrames(_task_id, 1), &ReenableSprites, AlwaysEndSelf()) 
@@ -176,7 +196,7 @@ void SceneOne_OnStart(void)
 }
 
 // Just input for now.
-// NOTE: Currently this demo takes about 8000 cycles per frame.
+// NOTE: Currently this demo takes about 9000 cycles per frame, which is pretty good for its worst case scenario approach.
 void SceneOne_OnUpdate(void)
 {
     // Inspired by Raylib's Bunnymark.  Fires before update.
@@ -203,42 +223,51 @@ void SceneOne_OnUpdate(void)
         SwitchScene(&SceneTwo_OnStart, &SceneTwo_OnUpdate, &SceneTwo_OnPostRender, &SceneTwo_OnCleanup);
     }
 
-    // PAL visible screen starts at X = 24, Y = 50 (320 x 200 inner area).
-    // Standard sprites are 24 x 21 px, so right edge is 24 + 320 - 24 = 320.
-    const Fraction196 leftBound   = CreateFraction196(24, 0);
-    const Fraction196 rightBound  = CreateFraction196(320, 0);
-    const Fraction196 topBound    = CreateFraction196(50, 0);
-    const Fraction196 bottomBound = CreateFraction196(SPRITE_BOTTOM_BOUNDARY, 0); 
-
-    // NOTE: They disappear if you LoadSprites first before generating with SaveSprites.
-    // Costs about 1500 cycles per frame.
-    for (uint8_t i = 0; i < MAX_SPRITES; i++)
+    // ROLL YOUR OWN COLLISIONS.
+    // In this demo, all sprites sweep all borders.  A smart game would only have a few sprites sweeping.
+    for (uint8_t s = 0; s < MAX_SPRITES; s++)
     {
-        const Fraction196 x = GetSpritePositionX(i);
-        if (x <= leftBound)
-        {
-            SetSpritePositionX(i, leftBound);
-            SetSpriteVelocityX(i, -GetSpriteVelocityX(i));
-        }
-        else if (x >= rightBound)
-        {
-            SetSpritePositionX(i, rightBound);
-            SetSpriteVelocityX(i, -GetSpriteVelocityX(i));
-        }
+        const uint8_t x0 = GetSpriteRegisterXHalfRes(s);
+        const uint8_t y0 = GetSpriteRegisterY(s);
+        // In this demo our sprites use their full size as the AABB.  You would usually want to change the addition values for smaller ones.
+        UpdateAABBInPool(MAKE_AABB(x0, y0, x0 + SPRITE_HALFRES_X(24) - 1, y0 + 21 - 1), s);
 
-        const Fraction196 y = GetSpritePositionY(i);
-        if (y <= topBound)
+        if (CheckAABBToPool(s, AABB_BORDER_TOP_INDEX, AABB_BORDER_BOTTOM_INDEX))
         {
-            SetSpritePositionY(i, topBound);
-            SetSpriteVelocityY(i, -GetSpriteVelocityY(i));
-        }
-        else if (y >= bottomBound)
-        {
-            SetSpritePositionY(i, bottomBound);
-            SetSpriteVelocityY(i, -GetSpriteVelocityY(i));
+            const uint8_t hitCount = GetAABBHitCount();
+            for (uint8_t h = 0; h < hitCount; h++)
+            {
+                switch (GetAABBIndexFromHit(h))
+                {
+                    case AABB_BORDER_TOP_INDEX:
+                    {
+                        Fraction196 vy = GetSpriteVelocityY(s);
+                        if (vy < 0) SetSpriteVelocityY(s, -vy);
+                        break;
+                    }
+                    case AABB_BORDER_BOTTOM_INDEX:
+                    {
+                        Fraction196 vy = GetSpriteVelocityY(s);
+                        if (vy > 0) SetSpriteVelocityY(s, -vy);
+                        break;
+                    }
+                    case AABB_BORDER_LEFT_INDEX:
+                    {
+                        Fraction196 vx = GetSpriteVelocityX(s);
+                        if (vx < 0) SetSpriteVelocityX(s, -vx);
+                        break;
+                    }
+                    case AABB_BORDER_RIGHT_INDEX:
+                    {
+                        Fraction196 vx = GetSpriteVelocityX(s);
+                        if (vx > 0) SetSpriteVelocityX(s, -vx);
+                        break;
+                    }
+                }
+            }
         }
     }
-
+    
     // After this a loop moves all the sprites then puts them into registers, costing around 3000 cycles. 
     // You can save cycles by having some sprites disabled.
 }

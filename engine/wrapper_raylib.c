@@ -153,6 +153,7 @@ static inline void UpdateVICAtlas(void)
 static inline void DrawChars(void)
 {
     const float charSize = 8.0f;
+    // Only used for raylib positioning.
     const float screenOriginX = 32.0f;
     const float screenOriginY = 36.0f;
 
@@ -747,7 +748,7 @@ uint8_t GetSpriteRegisterY(const uint8_t slot)
     return spriteRenderRegisters[slot].y;
 }
 
-uint8_t GetSpriteRegisterXLowRes(const uint8_t slot)
+uint8_t GetSpriteRegisterXHalfRes(const uint8_t slot)
 {
     return (spriteRenderRegisters[slot].x >> 1);
 }

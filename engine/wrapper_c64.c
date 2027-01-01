@@ -530,7 +530,7 @@ uint8_t GetSpriteRegisterY(const uint8_t slot)
     return VIC.spr_pos[slot].y;
 }
 
-uint8_t GetSpriteRegisterXLowRes(const uint8_t slot)
+uint8_t GetSpriteRegisterXHalfRes(const uint8_t slot)
 {
     const uint8_t mask = BIT_MASK[slot];
     const uint8_t hi_bit = (VIC.spr_hi_x & mask) ? 0x80u : 0x00u;

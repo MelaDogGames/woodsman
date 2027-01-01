@@ -71,6 +71,7 @@
 *///--------------------------------------------------------
 
 /*
+* WARNING; X IS HALF RES (STEPS IN 2 INSTEAD OF 1).  USE SPRITE_HALFRES_X TO SET.
 * Used for passing around 8-bit AABB information.
 * As it turns out, LLVM-MOS has a "sweet spot" for passing values 4 bytes wide.
 * Even if it was passed as four separate parameters, it would still end up
@@ -128,6 +129,12 @@ typedef int16_t Fraction196;
 #define TASK_METHOD_FN(name) void name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
 // Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
 #define TASK_TRANSITION_FN(name) void name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
+
+// Used for defining AABBS with the correct coordinate formatting.  X steps in 2 not 1.
+#define SPRITE_HALFRES_X(val) ((val) >> 1)
+
+// Don't worry about messy C syntax, just build an AABB, consistently, in this order specified.
+#define MAKE_AABB(newX0, newY0, newX1, newY1) (AABB){ .x0 = newX0, .y0 = newY0, .x1 = newX1, .y1 = newY1 }
 
 #define FRAC196_SHIFT 6
 #define FRAC196_MASK  0x3F
@@ -401,7 +408,7 @@ uint8_t GetSpritesEnabled(void);
 * Resolution halved for the purpose of collision detection coordinates.  Build an AABB off of this.
 * Perfectly fine for multicolor sprites since they're two wide anyway.
 */
-uint8_t GetSpriteRegisterXLowRes(const uint8_t slot);
+uint8_t GetSpriteRegisterXHalfRes(const uint8_t slot);
 // Remains full resolution so the bottom of the actor is pixel perfect.
 uint8_t GetSpriteRegisterY(const uint8_t slot);
 

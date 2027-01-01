@@ -173,49 +173,43 @@ static void UpdateTasks(void)
     }
 }
 
-void UpdateSpriteMovements(void)
+// Fused the sprite position changes and the VIC register updating to reduce cycles spent
+static void UpdateSprites(void)
 {
     uint8_t enabled = GetSpritesEnabled();
     if (!enabled) return;
 
-    for (uint8_t i = 0; enabled; i++, enabled >>= 1)
+    // Build hi_x from bit 0..7 using carry rotation, or keep existing bits for disabled sprites
+    uint8_t old_hi = GetSpriteRegistersHi();
+    uint8_t new_hi = 0;
+
+    for (uint8_t i = 0; i < 8; i++)
     {
+        new_hi >>= 1;
         if (enabled & 1)
         {
-            // Internally they're just signed int16_t.  
-            // No use unpacking to address them because the 6502 adder needs them next to each other as is.
-            // Thanks to LLVM-MOS, this gets all the assumptions needed for LTO.
-            smoothSprites.x[i] += smoothSprites.xSpeed[i];
-            smoothSprites.y[i] += smoothSprites.ySpeed[i];
-        }
-    }
-}
+            Fraction196 sx = smoothSprites.x[i] + smoothSprites.xSpeed[i];
+            Fraction196 sy = smoothSprites.y[i] + smoothSprites.ySpeed[i];
+            smoothSprites.x[i] = sx;
+            smoothSprites.y[i] = sy;
 
-void UpdateSprites(void)
-{
-    uint8_t enabled = GetSpritesEnabled();
-    if (!enabled) return;
-
-    uint8_t hi_x = GetSpriteRegistersHi();
-    uint8_t mask = 1;
-
-    for (uint8_t i = 0; enabled; i++, enabled >>= 1, mask <<= 1)
-    {
-        if (enabled & 1)
-        {
-            uint16_t x = FRAC196_TO_VIC_X(smoothSprites.x[i]);
-            uint8_t y = FRAC196_TO_VIC_Y(smoothSprites.y[i]);
+            uint16_t x = FRAC196_TO_VIC_X(sx);
+            uint8_t  y = FRAC196_TO_VIC_Y(sy);
 
             if (x & 0x0100U)
-                hi_x |= mask;
-            else
-                hi_x &= ~mask;
+                new_hi |= 0x80;
 
             UpdateSpriteRegistersLo(i, smoothSprites.pointer[i], (uint8_t)x, y, smoothSprites.color[i]);
         }
+        else if (old_hi & 1)
+        {
+            new_hi |= 0x80;
+        }
+        enabled >>= 1;
+        old_hi >>= 1;
     }
 
-    UpdateSpriteRegistersHi(hi_x);
+    UpdateSpriteRegistersHi(new_hi);
 }
 
 
@@ -247,13 +241,10 @@ int main(void)
         // CALLBACK.  At this point, the sprite hardware registers are ready to build new AABB updates.  Or if you did them in post render, time to test them.
         onSceneUpdate();
 
-        // Sprite velocity changes have finished.  Update them now.
-        UpdateSpriteMovements();
-
         // Linked with extern depending on the platform
         OnPlatformDraw();
 
-        // The screen has finished drawing the previous sprite positions (from BEFORE UpdateSpriteMovements).  Draw the new ones now.
+        // Sprite velocity changes have finished.  Update them now before the screen starts drawing.
         UpdateSprites();
 
         // CALLBACK.  Great time to render new characters before the next frame starts.  Spawn new AABBs even.
@@ -275,6 +266,7 @@ int main(void)
 
 bool CheckAABBToPool(const uint8_t sweepingIndex, const uint8_t firstIndex, const uint8_t lastIndex)
 {
+    // Reset indexer on hit result array.
     aabbHitCount = 0;
 
     // Load once into registers/ZP so the inner loop never swaps index registers
@@ -311,6 +303,11 @@ bool CheckAABBToPool(const uint8_t sweepingIndex, const uint8_t firstIndex, cons
     }
 
     return (aabbHitCount > 0);
+}
+
+uint8_t GetAABBHitCount(void)
+{
+    return aabbHitCount;
 }
 
 uint8_t GetAABBIndexFromHit(const uint8_t hitIndex)
