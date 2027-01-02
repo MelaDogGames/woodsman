@@ -380,6 +380,12 @@ void RequestC64Exit(void)
 
 bool GetStickDown(const C64StickCode stickCode)
 {
+    // For the special case that you wan't to check for no tilts.
+    if (stickCode == 0)
+    {
+        return ((currentStick & 0x1F) == 0x1F);
+    }
+
     // stickCode is updated once per frame.
     // Buttons are active LOW, not high.
     return !(currentStick & stickCode);

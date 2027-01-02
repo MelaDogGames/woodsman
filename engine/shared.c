@@ -65,6 +65,17 @@ typedef struct
     uint8_t y1[MAX_AABBS];
 } AABBSweepingPool;
 
+typedef struct
+{
+    void (*onEntry[MAX_MENU_OPTIONS])();
+    void (*onSelected[MAX_MENU_OPTIONS])();
+    void (*onLeave[MAX_MENU_OPTIONS])();
+    uint8_t up[MAX_MENU_OPTIONS];
+    uint8_t down[MAX_MENU_OPTIONS];
+    uint8_t left[MAX_MENU_OPTIONS];
+    uint8_t right[MAX_MENU_OPTIONS];
+} MenuOptions;
+
 
 
 /*----------------------------------------------------------
@@ -77,7 +88,6 @@ static bool hasPendingDeletes = false;
 static bool hasBegunFirstScene = false;
 static bool clearAllDeferred = false;
 
-static void (*onSceneStart)() = NULL;
 static void (*onSceneUpdate)() = NULL;
 static void (*onScenePostRender)() = NULL;
 static void (*onSceneCleanup)() = NULL;
@@ -85,9 +95,14 @@ static void (*onSceneCleanup)() = NULL;
 static uint8_t aabbCount = 0;
 static uint8_t aabbHitCount = 0;
 
+static uint8_t menuOptionCount = 0;
+static uint8_t currentMenuOption = 0;
+static bool menuMoved = false;
+
 SOA_POOL static SmoothSprites smoothSprites;
 SOA_POOL static TaskPool taskPool;
 SOA_POOL static AABBSweepingPool aabbSweepingPool;
+SOA_POOL static MenuOptions menuOptions;
 SOA_POOL static uint8_t aabbHitPool[MAX_AABBS];
 SOA_POOL static char formattedStringBuffer[MAX_FORMATTED_STRING_SIZE];
 
@@ -212,6 +227,55 @@ static void UpdateSprites(void)
     UpdateSpriteRegistersHi(new_hi);
 }
 
+// Update menu now before the bottom of the screen shows up (let ai tick during screen fill).
+static void UpdateMenu(void)
+{
+    // First we get the stick position
+    if (menuMoved)
+    {
+        if (!GetStickDown(C64_JOY_NONE))
+        {
+            // Don't allow another input until the stick is returned to zero.
+            return;
+        }
+    }
+
+    // Used for a cancel check return later.
+    const uint8_t nextMenuOption = MENU_OPTION_NOWHERE;
+    // Then transition choices.
+    if (GetStickDown(C64_JOY_UP))
+    {
+        currentMenuOption = menuOptions.up[currentMenuOption];
+    }
+    else if (GetStickDown(C64_JOY_DOWN))
+    {
+        currentMenuOption = menuOptions.down[currentMenuOption];
+    }
+    else if (GetStickDown(C64_JOY_LEFT))
+    {
+        currentMenuOption = menuOptions.left[currentMenuOption];
+    }
+    else if (GetStickDown(C64_JOY_RIGHT))
+    {
+        currentMenuOption = menuOptions.right[currentMenuOption];
+    }
+
+    // Doubles as a check if nothing was pressed.
+    if (nextMenuOption != MENU_OPTION_NOWHERE)
+    {
+        menuOptions.onLeave[currentMenuOption]();
+
+        currentMenuOption = nextMenuOption;
+
+        menuOptions.onEntry[nextMenuOption]();
+    }
+    else if (GetStickDown(C64_JOY_FIRE))
+    {
+        // Do not allow switching at the same time as using fire.
+        menuOptions.onSelected[currentMenuOption]();
+    }
+}
+
 
 
 /*----------------------------------------------------------
@@ -246,6 +310,7 @@ int main(void)
 
         // Sprite velocity changes have finished.  Update them now before the screen starts drawing.
         UpdateSprites();
+        UpdateMenu();
 
         // CALLBACK.  Great time to render new characters before the next frame starts.  Spawn new AABBs even.
         onScenePostRender();
@@ -262,6 +327,39 @@ int main(void)
 
     // NOTE: C64 does not reach here, instead it jumps to loader.s LoaderReset
     return 0;
+}
+
+void AddMenuOption(void (*entry)(void), void (*selected)(void), void (*leave)(void), const uint8_t up, const uint8_t down, const uint8_t left, const uint8_t right)
+{
+    menuOptions.onEntry[menuOptionCount] = entry;
+    menuOptions.onSelected[menuOptionCount] = selected;
+    menuOptions.onLeave[menuOptionCount] = leave;
+    menuOptions.up[menuOptionCount] = up;
+    menuOptions.down[menuOptionCount] = down;
+    menuOptions.left[menuOptionCount] = left;
+    menuOptions.right[menuOptionCount] = right;
+
+    menuOptionCount++;
+}
+
+void CleanMenu(void)
+{
+    menuOptionCount = 0;
+}
+
+void SetMenuOption(const uint8_t index)
+{
+    menuOptions.onEntry[index]();
+
+    currentMenuOption = index;
+}
+
+void RefreshMenu(void)
+{
+    for (uint8_t i = 0; i < menuOptionCount; i++)
+    {
+        menuOptions.onLeave[i]();
+    }
 }
 
 bool CheckAABBToPool(const uint8_t sweepingIndex, const uint8_t firstIndex, const uint8_t lastIndex)
@@ -535,17 +633,15 @@ void SwitchScene(void (*start)(void), void (*update)(void), void (*postRender)(v
 
     hasBegunFirstScene = true;
 
-    onSceneStart = start;
     onSceneUpdate = update;
     onScenePostRender = postRender;
     onSceneCleanup = cleanup;
 
-    // Linked with extern depending on platform
-    // Force a render step to halt until the end of frame.
+    // Force halt until end of frame.
     OnPlatformDraw();
 
     // Start new scene.
-    onSceneStart();
+    start();
 }
 
 uint8_t GetNextTaskSlot(void)

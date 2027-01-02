@@ -19,6 +19,8 @@
 #define MAX_AABBS                 32
 // For the formatted string.
 #define MAX_FORMATTED_STRING_SIZE 1024
+// For the menu generation.
+#define MAX_MENU_OPTIONS          24
 
 
 
@@ -123,6 +125,9 @@ typedef int16_t Fraction196;
 // Specifically to help engineering memory out of the program file on compilation.  DO NOT ZERO INIT OR IT WILL BE IGNORED.
 #define SOA_POOL __attribute__((section(".soa_pools"), aligned(256)))
 
+// Used by the menu system to denote that the direction selected will not change the selection.
+#define MENU_OPTION_NOWHERE 255
+
 // Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
 #define TASK_READY_FN(name) bool name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
 // Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
@@ -149,9 +154,10 @@ typedef int16_t Fraction196;
 #define FRAC196_TO_VIC_X(x) ((uint16_t)(((uint16_t)(x) >> 6) & 0x1ffU))
 
 /*
-* Creates `name` (pointing to start of buffer) and `_fmt_cursor` (advancing write pointer)
+* Creates (name) (pointing to start of buffer) and _fmt_cursor (advancing write pointer)
 * WARNING: Overwrites whatever string was previously formatted!
 * Maximum string size 1024.
+* Name is used to let the programmer extract to a variable name they can remember.
 */ 
 #define NEW_FORMATTED_STRING(name) \
     { \
@@ -194,6 +200,26 @@ typedef int16_t Fraction196;
 /*----------------------------------------------------------
 *   Shared API Functions
 *///--------------------------------------------------------
+
+// Menus are static sized and don't support dynamic removal.  Disable them in their functions instead.
+
+/*
+* Set the current set of pointers for transitioning in and out of.
+* Use the helper to wrap your functions in voids.
+* Use Tasks to make tickers for flashing etc.
+*
+* entry - performed later if the option is switched to.
+* selected - performed later if the menu updater detects a click.
+* leave - performed later if the option is changed away from.
+* up/down/left/right - indices of what to jump to on joystick tilt.  Use MENU_OPTION_NOWHERE to denote it doesn't take that direction.
+*/ 
+void AddMenuOption(void (*entry)(void), void (*selected)(void), void (*leave)(void), const uint8_t up, const uint8_t down, const uint8_t left, const uint8_t right);
+// Reset the menu entry counter so you can generate a new one later.  Doesn't zero the old memory.
+void CleanMenu(void);
+// Manually change to a menu choice, usually for initialization.   Must do on the same frame.
+void SetMenuOption(const uint8_t index);
+// Cause all menu options to fire leave so graphics can be updated.
+void RefreshMenu(void);
 
 /*
 * Since it's very unoptimal for us to constantly check the status of things,
@@ -513,9 +539,6 @@ void OnGameCleanup(void);
 
 // REQUIRED IN ONGAMESTART.  Switch the current scene callbacks, by first cleaning up the old one.
 void SwitchScene(void (*start)(void), void (*update)(void), void (*postRender)(void), void (*cleanup)(void));
-
-// Wait until the end of frame.  Changes per platform since C64 drawing is asynchronous.
-void HaltUntilEndOfFrame(void);
 
 
 

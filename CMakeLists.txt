@@ -325,7 +325,6 @@ add_subdirectory(raylib)
 add_executable(c64_project 
     ${ALWAYS_COMPILED_SOURCES}
     "engine/wrapper_raylib.c"
-    "exomizer/rawdecrs/exodecr.c"   # Specifically FORWARD decrunching.
 )
 
 # No console on Windows if Release mode.
