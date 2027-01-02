@@ -138,9 +138,12 @@ add_custom_command(
             -Oz
             -fshort-enums
             -Werror=enum-conversion
-            -Wl,--print-gc-sections
-            -fno-lto
-            -ffunction-sections
+            # Used for debugging engine overhead code size.
+            #-Werror=enum-conversion
+            #-Wl,--print-gc-sections
+            #-fno-lto
+            # Default.
+            -flto
             -mlto-zp=90
             ${GAME_INC_FLAGS}
             -T "${CMAKE_SOURCE_DIR}/game/link.ld"
