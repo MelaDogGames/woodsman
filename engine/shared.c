@@ -250,7 +250,7 @@ static void UpdateMenu(void)
         return;
     }
 
-    // First we get the stick position
+    // If the stick is still pressed on something?
     if (menuMoved)
     {
         if (!GetStickDown(C64_JOY_NONE))
@@ -265,23 +265,23 @@ static void UpdateMenu(void)
     }
 
     // Used for a cancel check return later.
-    const uint8_t nextMenuOption = MENU_OPTION_NOWHERE;
+    uint8_t nextMenuOption = MENU_OPTION_NOWHERE;
     // Then transition choices.
     if (GetStickDown(C64_JOY_UP))
     {
-        currentMenuOption = menuOptions.up[currentMenuOption];
+        nextMenuOption = menuOptions.up[currentMenuOption];
     }
     else if (GetStickDown(C64_JOY_DOWN))
     {
-        currentMenuOption = menuOptions.down[currentMenuOption];
+        nextMenuOption = menuOptions.down[currentMenuOption];
     }
     else if (GetStickDown(C64_JOY_LEFT))
     {
-        currentMenuOption = menuOptions.left[currentMenuOption];
+        nextMenuOption = menuOptions.left[currentMenuOption];
     }
     else if (GetStickDown(C64_JOY_RIGHT))
     {
-        currentMenuOption = menuOptions.right[currentMenuOption];
+        nextMenuOption = menuOptions.right[currentMenuOption];
     }
 
     // Doubles as a check if nothing was pressed.

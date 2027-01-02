@@ -22,13 +22,12 @@
 const uint8_t nine_square_eight_chars[]={
 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
 
-// Exported using C64Studio (.mapproject Export tile data as elements > Export method to C Array )
-const char tile_tree_chars[]={
+const uint8_t tile_tree_chars[]={
 0x01,0x02,0x03,0x04};
 
 const uint8_t tile_tree_color = 0x0D;
 
-const char tile_rock_chars[]={
+const uint8_t tile_rock_chars[]={
 0xff,0x05,0x06,0x07,0x08,0x09,0x0A,0x0B,0x0C};
 
 const uint8_t tile_rock_color = 0x09;

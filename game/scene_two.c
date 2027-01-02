@@ -6,6 +6,8 @@
 *   INTERNAL DEFINES
 *///--------------------------------------------------------
 
+// Usually you'd wanna "compress" these by using 0 anywhere there isn't actually any pixels.
+
 const uint8_t pickaxe_chars[]={
     9, 10, 11, 12, 13, 14, 15, 16, 17};
 

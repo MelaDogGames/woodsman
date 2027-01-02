@@ -136,7 +136,7 @@ typedef int16_t Fraction196;
 *   Helper Macros
 *///--------------------------------------------------------
 
-// Specifically to help engineering memory out of the program file on compilation.  DO NOT ZERO INIT OR IT WILL BE IGNORED.
+// Specifically to help engineering memory out of the program file on compilation.  DO NOT ZERO INIT OR THIS WILL BE IGNORED.
 #define SOA_POOL __attribute__((section(".soa_pools"), aligned(256)))
 
 // Used by the menu system to denote that the direction selected will not change the selection.
