@@ -440,7 +440,6 @@ void SetTaskData(const uint8_t taskID, const uint8_t value, const uint8_t index)
 
 /*
  * Draw a string using maximum coordinate constraints.
- * You can use the size constraints to draw an image that is already lined up in memory as well, but this does all one colour instead of a colour array.
  * WARNING: THE TEXT MUST BE UTF-8, NOT PETSCII.  NEEDS NULL TERMINATION.  
  * If you're drawing an image instead of text, use FF as an empty spot instead of 00.
  * Your char rom must be UTF-8 aligned!
@@ -457,6 +456,8 @@ void DrawC64ColorBox(const uint8_t color, const uint8_t x, const uint8_t y, cons
  * COST: around 500 cycles overhead, around 80 cycles per character.
  */
 void DrawCharImage(const uint8_t* chars, const uint8_t* colors, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
+// A variant of DrawCharImage that only does one colour.
+void DrawCharImageOneColor(const uint8_t* chars, const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
 /*
  * Draw an image's colours only using maximum coordinate constraints.
  * Very useful for taking in C array exports from C64Studio .mapprojects

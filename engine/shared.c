@@ -780,6 +780,29 @@ void DrawC64String(const char* string, const uint8_t color, const uint8_t x, con
     // If you reached here without all text shown, you need to adjust your box size.
 }
 
+void DrawCharImageOneColor(const uint8_t* chars, const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen)
+{
+    // Boundary inclusive.  Do not leave the character bounds.
+    const uint8_t xEnd = x + xLen;
+    const uint8_t yEnd = y + yLen;
+    const uint8_t xCapped = xEnd > 40 ? 40 : xEnd;
+    const uint8_t yCapped = yEnd > 25 ? 25 : yEnd;
+
+    for (uint8_t yCursor = y; yCursor < yCapped; yCursor++)
+    {
+        for (uint8_t xCursor = x; xCursor < xCapped; xCursor++)
+        {
+            SetChar(*chars, xCursor, yCursor);
+            SetColor(color, xCursor, yCursor);
+
+            // Advance the pointer unconditionally.
+            chars++;
+        }
+    }
+
+    // If you reached here without all text shown, you need to adjust your box size.
+}
+
 void DrawC64ColorBox(const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen)
 {
     // Boundary inclusive.  Do not leave the character bounds.

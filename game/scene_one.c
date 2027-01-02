@@ -287,12 +287,10 @@ void SceneOne_OnPostRender(void)
     {
         case 0:
             // Demonstrate using DrawC64String to save time by not drawing the colours via an array either.
-            // Costs exactly 602 cycles
-            DrawC64String(tile_tree_chars, tile_tree_color, randomX, randomY, 2, 2);
+            DrawCharImageOneColor(tile_tree_chars, tile_tree_color, randomX, randomY, 2, 2);
             break;
         case 1:
-            // Costs 834 cycles
-            DrawC64String(tile_rock_chars, tile_rock_color, randomX, randomY, 3, 3);
+            DrawCharImageOneColor(tile_rock_chars, tile_rock_color, randomX, randomY, 3, 3);
             break;
     }
 

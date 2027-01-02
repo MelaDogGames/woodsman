@@ -6,6 +6,11 @@
 *   INTERNAL DEFINES
 *///--------------------------------------------------------
 
+const uint8_t pickaxe_chars[]={
+    9, 10, 11, 12, 13, 14, 15, 16, 17};
+
+const uint8_t bow_chars[]={
+    18, 19, 20, 21, 22, 23, 24, 25, 26};
 
 
 /*----------------------------------------------------------
@@ -39,9 +44,12 @@ void SceneTwo_OnStart(void)
         DrawC64String(exampleValString, C64_MCWHITE, 2, 20, 35, 2);
     END_FORMATTED_STRING;
 
-    SetVICCharsEnabled(true);
+    DrawCharImageOneColor(pickaxe_chars, C64_MCCYAN, 5, 10, 3, 3);
+    DrawCharImageOneColor(bow_chars, C64_MCRED, 25, 10, 3, 3);
 
     // TODO: Spawn a menu in here.
+
+    SetVICCharsEnabled(true);
 }
 
 void SceneTwo_OnUpdate(void)

@@ -54,7 +54,7 @@ Char position of 0 will null terminate on DrawC64String.  So FF is a better "not
 - [x] Smooth Sprite Motion (1.9.6 Fraction add/subtract/convert)
 - [x] Format Num To String (no string.h)
 - [x] AABB Overlap ("roll your own collision system")
-- [ ] Menus
+- [ ] Event-driven Menus
 
 ## (Not planned, for Woodsman doesn't need them)
 - [ ] Sprite Targeting (task system "cross reference" update)
