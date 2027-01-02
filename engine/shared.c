@@ -244,6 +244,12 @@ static void UpdateSprites(void)
 // Update menu now before the bottom of the screen shows up (let ai tick during screen fill).
 static void UpdateMenu(void)
 {
+    if (menuOptionCount == 0)
+    {
+        // Prevent segmentation fault.
+        return;
+    }
+
     // First we get the stick position
     if (menuMoved)
     {
@@ -252,6 +258,10 @@ static void UpdateMenu(void)
             // Don't allow another input until the stick is returned to zero.
             return;
         }
+        
+        // Respond next frame instead.
+        menuMoved = false;
+        return;
     }
 
     // Used for a cancel check return later.
@@ -288,6 +298,8 @@ static void UpdateMenu(void)
         // Do not allow switching at the same time as using fire.
         menuOptions.onSelected[currentMenuOption]();
     }
+
+    menuMoved = true;
 }
 
 

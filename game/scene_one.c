@@ -19,6 +19,9 @@
 #define AABB_BORDER_RIGHT_INDEX 10
 #define AABB_BORDER_BOTTOM_INDEX 11
 
+const uint8_t nine_square_eight_chars[]={
+0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
+
 // Exported using C64Studio (.mapproject Export tile data as elements > Export method to C Array )
 const char tile_tree_chars[]={
 0x01,0x02,0x03,0x04};
@@ -154,6 +157,7 @@ void SceneOne_OnStart(void)
     // Test that it's the correct memory area.
     PushCharImageToSwap(12, 24, 20, 1);
 
+    Draw9Square(nine_square_eight_chars, C64_MCYELLOW, 4, 19, 32, 4);
     DrawC64String("WELCOME TO WOODSMAN ENGINE.\n THIS IS AN EXAMPLE!", C64_MCWHITE, 5, 20, 30, 2);
     DrawC64String("YOU CAN'T SEE ME!", C64_MCWHITE, 12, 24, 20, 1);
     // Bring back the zeroed memory from swap to delete the "you can't see me!" text.
@@ -196,7 +200,7 @@ void SceneOne_OnStart(void)
 }
 
 // Just input for now.
-// NOTE: Currently this demo takes about 9000 cycles per frame, which is pretty good for its worst case scenario approach.
+// NOTE: Currently this demo takes about 6000 cycles per frame, which is pretty good for its worst case scenario approach.
 void SceneOne_OnUpdate(void)
 {
     // Inspired by Raylib's Bunnymark.  Fires before update.
@@ -294,7 +298,7 @@ void SceneOne_OnPostRender(void)
 
     // Updates the existing message on screen with a random multicolour.
     // Most expensive, nearly 2500 cycles.
-    DrawC64ColorBox((GetRandom8Bit() & 7) + 8, 5, 20, 30, 2);
+    //DrawC64ColorBox((GetRandom8Bit() & 7) + 8, 5, 20, 30, 2);
 }
 
 void SceneOne_OnCleanup(void)
