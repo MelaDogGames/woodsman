@@ -258,7 +258,7 @@ static void UpdateMenu(void)
             // Don't allow another input until the stick is returned to zero.
             return;
         }
-        
+
         // Respond next frame instead.
         menuMoved = false;
         return;
@@ -899,9 +899,6 @@ void RestoreCharImage(const uint8_t x, const uint8_t y, const uint8_t xLen, cons
 // Note again: no centers!
 void Draw9Square(const uint8_t* eightChars, const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen)
 {
-    // Draw colours first to save register spills.
-    Draw9SquareColors(color, x, y, xLen, yLen);
-
     // Don't waste time writing to similar corners.
     const uint8_t floorceilX = x + 1;
     const uint8_t floorceilMax = x + xLen - 2;
@@ -914,30 +911,49 @@ void Draw9Square(const uint8_t* eightChars, const uint8_t color, const uint8_t x
     SetChar(eightChars[EIGHT_CHARS_TOP_RIGHT], xCorner, y);
     SetChar(eightChars[EIGHT_CHARS_BOTTOM_LEFT], x, yCorner);
     SetChar(eightChars[EIGHT_CHARS_BOTTOM_RIGHT], xCorner, yCorner);
+    SetColor(color, x, y);
+    SetColor(color, xCorner, y);
+    SetColor(color, x, yCorner);
+    SetColor(color, xCorner, yCorner);
 
     for (uint8_t xCursor = floorceilX; xCursor <= floorceilMax; xCursor++)
     {
         SetChar(eightChars[EIGHT_CHARS_TOP], xCursor, y);
         SetChar(eightChars[EIGHT_CHARS_BOTTOM], xCursor, yCorner);
+        SetColor(color, xCursor, y);
+        SetColor(color, xCursor, yCorner);
     }
 
     for (uint8_t yCursor = wallY; yCursor <= wallMax; yCursor++)
     {
         SetChar(eightChars[EIGHT_CHARS_LEFT], x, yCursor);
         SetChar(eightChars[EIGHT_CHARS_RIGHT], xCorner, yCursor);
+        SetColor(color, x, yCursor);
+        SetColor(color, xCorner, yCursor);
     }
 }
 
 void Draw9SquareColors(const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen)
 {
     // Don't waste time writing to similar corners.
+    const uint8_t floorceilX = x + 1;
+    const uint8_t floorceilMax = x + xLen - 2;
     const uint8_t wallY = y + 1;
-    const uint8_t wallHeight = yLen - 2;
+    const uint8_t wallMax = y + yLen - 2;
+    const uint8_t yCorner = wallMax + 1;
+    const uint8_t xCorner = floorceilMax + 1;
 
-    DrawC64ColorBox(color, x, y, xLen, 1);                      // Top bar (full width)
-    DrawC64ColorBox(color, x, y + yLen - 1, xLen, 1);         // Bottom bar (full width)
-    DrawC64ColorBox(color, x, wallY, 1, wallHeight);              // Left wall (inner)
-    DrawC64ColorBox(color, x + xLen - 1, wallY, 1, wallHeight); // Right wall (inner)
+    for (uint8_t xCursor = floorceilX; xCursor <= floorceilMax; xCursor++)
+    {
+        SetColor(color, xCursor, y);
+        SetColor(color, xCursor, yCorner);
+    }
+
+    for (uint8_t yCursor = wallY; yCursor <= wallMax; yCursor++)
+    {
+        SetColor(color, x, yCursor);
+        SetColor(color, xCorner, yCursor);
+    }
 }
 
 DEFINE_MENU_FN(SetStringOptionColor, const uint8_t x, const uint8_t y, const uint8_t length, const uint8_t height, const uint8_t color)
