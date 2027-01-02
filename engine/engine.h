@@ -123,9 +123,9 @@ typedef enum {
     EIGHT_CHARS_RIGHT        = 7
 } EightCharsIndex;
 
-typedef bool TaskReadyFn(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter);
-typedef void TaskMethodFn(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter);
-typedef void TaskTransitionFn(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter);
+typedef bool TaskReadyFn(const uint8_t taskID, uint16_t* frameCounter);
+typedef void TaskMethodFn(const uint8_t taskID, uint16_t* frameCounter);
+typedef void TaskTransitionFn(const uint8_t taskID, uint16_t* frameCounter);
 
 typedef TaskReadyFn* TaskReadyCallback;
 typedef TaskMethodFn* TaskMethodCallback;
@@ -174,12 +174,14 @@ typedef int16_t Fraction196;
         name##_Actual(__VA_ARGS__); \
     }
 
+
+// NOTE: Recently changed so you use GetTaskData instead of viewing an array directly.
 // Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
-#define TASK_READY_FN(name) bool name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
+#define TASK_READY_FN(name) bool name(const uint8_t taskID, uint16_t* frameCounter)
 // Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
-#define TASK_METHOD_FN(name) void name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
+#define TASK_METHOD_FN(name) void name(const uint8_t taskID, uint16_t* frameCounter)
 // Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
-#define TASK_TRANSITION_FN(name) void name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
+#define TASK_TRANSITION_FN(name) void name(const uint8_t taskID, uint16_t* frameCounter)
 
 // Task data for frame comparison on WaitForFrames, not colliding with EndIfValue.
 #define TASK_DATA_FRAMECOUNT_HI TASK_DATA_LENGTH - 1
@@ -244,8 +246,6 @@ typedef int16_t Fraction196;
     { \
         const uint8_t _task_id = GetNextTaskSlot(); \
         PlaceTask(_task_id, ready_fn, method_fn, transition_fn); \
-// Set an 8-bit scratch data on that character.
-#define SET_TASK_DATA(val, index) SetTaskData(_task_id, val, index);
 // The programmer can do whatever else needed to _task_id in here but they probably shouldn't.
 #define END_NEW_TASK \
     }
@@ -441,12 +441,19 @@ void PlaceTask(const uint8_t taskID, TaskReadyCallback ready, TaskMethodCallback
 * WARNING: DO NOT USE IN ANY NMI/IRQ
 */ 
 void DestroyTask(const uint8_t taskID);
+
 /*
 * Optional.  Store some data inside of the task to pass it like parameters without messy templating. 
 * WARNING: Index must be lower than TASK_DATA_LENGTH.
 * Especially useful for passing things like Sprite ID to a task so it knows what to check outside of its scope.
 */ 
 void SetTaskData(const uint8_t taskID, const uint8_t value, const uint8_t index);
+/*
+* Optional.  Get some data inside of the task to pass it like parameters without messy templating. 
+* WARNING: Index must be lower than TASK_DATA_LENGTH.
+* Especially useful for passing things like Sprite ID to a task so it knows what to check outside of its scope.
+*/ 
+uint8_t GetTaskData(const uint8_t taskID, const uint8_t index);
 
 /*
  * Draw a string using maximum coordinate constraints.

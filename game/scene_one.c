@@ -50,7 +50,6 @@ TASK_METHOD_FN(ReenableSprites)
     // Ignore compilation warnings.
     (void)frameCounter;
     (void)taskID;
-    (void)data;
     SetSpritesEnabled(0xffU);
 }
 
@@ -283,12 +282,32 @@ void SceneOne_OnPostRender(void)
             break;
     }
 
+    for (uint8_t i = 0; i < MAX_SPRITES; i++)
+    {
+        // Overflows will just cycle around, that's fine.
+        uint8_t previousColor = GetSpriteColor(i);
+        previousColor++;
+        SetSpriteColor(i, previousColor);
+
+        uint8_t previousPointer = GetSpritePointer(i);
+        previousPointer++;
+        SetSpritePointer(i, previousPointer);
+    }
+
     // Updates the existing message on screen with a random multicolour.
     // Most expensive, nearly 2500 cycles.
-    //DrawC64ColorBox((GetRandom8Bit() & 7) + 8, 5, 20, 30, 2);
+    DrawC64ColorBox((GetRandom8Bit() & 7) + 8, 5, 20, 30, 2);
 }
 
 void SceneOne_OnCleanup(void)
 {
-    // Nothing really to do here.
+    // These are unnecessary, but being used to fill out the linker for code size testing.
+    for (uint8_t i = 0; i < GetAABBPoolCount(); i++)
+    {
+        RemoveAABBFromPool(0);
+    }
+
+    CleanAABBPool();
+
+    CleanMenu();
 }
