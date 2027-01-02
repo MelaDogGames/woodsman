@@ -33,15 +33,14 @@ static uint16_t amountOfTools = 0;
 // An example of how to extend your own menu function using the built in ones.
 DEFINE_MENU_FN(Select9SquareAndWait, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen, const uint8_t color1, const uint8_t color2, const uint8_t framesEach, const uint8_t flashCount, const uint8_t defaultColor)
 {
-    // Do first to reduce register spills.
-    CALL_MENU_FN(Flash9SquareColorAndWait, x, y, xLen, yLen, color1, color2, framesEach, flashCount, defaultColor);
-
     amountOfTools++;
 
     NEW_FORMATTED_STRING(nextValString);
         APPEND_FORMATTED_DEC16(amountOfTools);
         DrawC64String(nextValString, C64_MCWHITE, 30, 20, 5, 1);
     END_FORMATTED_STRING;
+
+    CALL_MENU_FN(Flash9SquareColorAndWait, x, y, xLen, yLen, color1, color2, framesEach, flashCount, defaultColor);
 }
 
 BIND_MENU_OPTION(PickaxeEnter, Set9SquareOptionColor, 4, 9, 5, 5, C64_MCYELLOW);
@@ -69,16 +68,6 @@ void SceneTwo_OnStart(void)
         APPEND_FORMATTED_TEXT("TOOLS CLICKED: ");
         APPEND_FORMATTED_DEC16(amountOfTools);
         DrawC64String(exampleValString, C64_MCWHITE, 15, 20, 17, 1);
-    END_FORMATTED_STRING;
-
-    NEW_FORMATTED_STRING(exampleFullString);
-        APPEND_FORMATTED_TEXT("HEX 16: ");
-        APPEND_FORMATTED_HEX16(0x12abU);
-        APPEND_FORMATTED_TEXT("\n DEC 8: ");
-        APPEND_FORMATTED_DEC8(34);
-        APPEND_FORMATTED_TEXT("\n HEX 8: ");
-        APPEND_FORMATTED_HEX8(0x5cU);
-        DrawC64String(exampleFullString, C64_MCWHITE, 10, 2, 14, 3);
     END_FORMATTED_STRING;
 
     Draw9Square(nine_square_eight_chars, C64_MCRED, 4, 9, 5, 5);

@@ -40,9 +40,8 @@ typedef struct
     TaskMethodCallback onMethod[MAX_TASKS];
     TaskTransitionCallback onTransition[MAX_TASKS];
     uint16_t frameCounter[MAX_TASKS];
+    uint8_t data[MAX_TASKS][TASK_DATA_LENGTH];
     bool destroyDeferred[MAX_TASKS];
-    // Struct of Arrays would also mean we layout the data first, then the copies.
-    uint8_t data[TASK_DATA_LENGTH][MAX_TASKS];
 } TaskPool;
 
 // size of each entry is 10 on 6502.
@@ -134,12 +133,8 @@ static void CompactTask(const uint8_t taskID)
     taskPool.onMethod[taskID] = taskPool.onMethod[topTaskID];
     taskPool.onTransition[taskID] = taskPool.onTransition[topTaskID];
     taskPool.frameCounter[taskID] = taskPool.frameCounter[topTaskID];
+    memcpy(taskPool.data[taskID], taskPool.data[topTaskID], TASK_DATA_LENGTH);
     taskPool.destroyDeferred[taskID] = taskPool.destroyDeferred[topTaskID];
-
-    for (uint8_t i = 0; i < TASK_DATA_LENGTH; i++)
-    {
-        taskPool.data[i][taskID] = taskPool.data[i][topTaskID];
-    }
 }
 
 static void UpdateTasks(void)
@@ -163,14 +158,17 @@ static void UpdateTasks(void)
         taskPool.frameCounter[currentTask]++;
         uint16_t* frameCounter = &(taskPool.frameCounter[currentTask]);
 
-        if (taskPool.onReady[currentTask](currentTask, frameCounter))
+        // Cache
+        uint8_t* data = taskPool.data[currentTask];
+
+        if (taskPool.onReady[currentTask](data, currentTask, frameCounter))
         {
-            taskPool.onMethod[currentTask](currentTask, frameCounter);
+            taskPool.onMethod[currentTask](data, currentTask, frameCounter);
 
             // Guard in case onMethod destroyed this task before onTransition ran.
             if (!taskPool.destroyDeferred[currentTask] && (taskCount > 0))
             {
-                taskPool.onTransition[currentTask](currentTask, frameCounter);
+                taskPool.onTransition[currentTask](data, currentTask, frameCounter);
             }
         }
     }
@@ -701,12 +699,7 @@ void SetTaskData(const uint8_t taskID, const uint8_t value, const uint8_t index)
         return;
     }
 
-    taskPool.data[index][taskID] = value;
-}
-
-uint8_t GetTaskData(const uint8_t taskID, const uint8_t index)
-{
-    return taskPool.data[index][taskID];
+    taskPool.data[taskID][index] = value;
 }
 
 void DestroyTask(const uint8_t taskID)
@@ -925,8 +918,12 @@ void RestoreCharImage(const uint8_t x, const uint8_t y, const uint8_t xLen, cons
 void Draw9Square(const uint8_t* eightChars, const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen)
 {
     // Don't waste time writing to similar corners.
-    const uint8_t xCorner = x + xLen - 1;
-    const uint8_t yCorner = y + yLen - 1;
+    const uint8_t floorceilX = x + 1;
+    const uint8_t floorceilMax = x + xLen - 2;
+    const uint8_t wallY = y + 1;
+    const uint8_t wallMax = y + yLen - 2;
+    const uint8_t yCorner = wallMax + 1;
+    const uint8_t xCorner = floorceilMax + 1;
 
     SetChar(eightChars[EIGHT_CHARS_TOP_LEFT], x, y);
     SetChar(eightChars[EIGHT_CHARS_TOP_RIGHT], xCorner, y);
@@ -937,41 +934,45 @@ void Draw9Square(const uint8_t* eightChars, const uint8_t color, const uint8_t x
     SetColor(color, x, yCorner);
     SetColor(color, xCorner, yCorner);
 
-    for (uint8_t xCursor = x + 1; xCursor <= xCorner; xCursor++)
+    for (uint8_t xCursor = floorceilX; xCursor <= floorceilMax; xCursor++)
     {
         SetChar(eightChars[EIGHT_CHARS_TOP], xCursor, y);
         SetChar(eightChars[EIGHT_CHARS_BOTTOM], xCursor, yCorner);
-        SetColor(color, xCursor, yCorner);
         SetColor(color, xCursor, y);
+        SetColor(color, xCursor, yCorner);
     }
 
-    for (uint8_t yCursor = y + 1; yCursor <= yCorner; yCursor++)
+    for (uint8_t yCursor = wallY; yCursor <= wallMax; yCursor++)
     {
         SetChar(eightChars[EIGHT_CHARS_LEFT], x, yCursor);
         SetChar(eightChars[EIGHT_CHARS_RIGHT], xCorner, yCursor);
-        SetColor(color, xCorner, yCursor);
         SetColor(color, x, yCursor);
+        SetColor(color, xCorner, yCursor);
     }
 }
 
 void Draw9SquareColor(const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen)
 {
     // Don't waste time writing to similar corners.
-    const uint8_t xCorner = x + xLen - 1;
-    const uint8_t yCorner = y + yLen - 1;
+    const uint8_t floorceilX = x + 1;
+    const uint8_t floorceilMax = x + xLen - 2;
+    const uint8_t wallY = y + 1;
+    const uint8_t wallMax = y + yLen - 2;
+    const uint8_t yCorner = wallMax + 1;
+    const uint8_t xCorner = floorceilMax + 1;
 
     SetColor(color, x, y);
     SetColor(color, xCorner, y);
     SetColor(color, x, yCorner);
     SetColor(color, xCorner, yCorner);
 
-    for (uint8_t xCursor = x + 1; xCursor <= xCorner; xCursor++)
+    for (uint8_t xCursor = floorceilX; xCursor <= floorceilMax; xCursor++)
     {
         SetColor(color, xCursor, y);
         SetColor(color, xCursor, yCorner);
     }
 
-    for (uint8_t yCursor = y + 1; yCursor <= yCorner; yCursor++)
+    for (uint8_t yCursor = wallY; yCursor <= wallMax; yCursor++)
     {
         SetColor(color, x, yCursor);
         SetColor(color, xCorner, yCursor);
@@ -1002,7 +1003,7 @@ static TASK_READY_FN(WaitForFramesCallback)
 {
     // silence unused parameter errors.
     (void)taskID;
-    uint16_t targetFrames = (uint16_t)GetTaskData(taskID, TASK_DATA_FRAMECOUNT_LO) | ((uint16_t)GetTaskData(taskID, TASK_DATA_FRAMECOUNT_HI) << 8);
+    uint16_t targetFrames = (uint16_t)data[TASK_DATA_FRAMECOUNT_LO] | ((uint16_t)data[TASK_DATA_FRAMECOUNT_HI] << 8);
     return *frameCounter >= targetFrames;
 }
 
@@ -1021,6 +1022,7 @@ static TASK_TRANSITION_FN(NeverEndSelfCallback)
 {
     // silence unused parameter errors.
     (void)taskID;
+    (void)data;
     // Reset the counter so WaitForFrames has to count again.
     *frameCounter = 0;
 }
@@ -1033,6 +1035,7 @@ TaskTransitionCallback NeverEndSelf(void)
 static TASK_TRANSITION_FN(AlwaysEndSelfCallback)
 {
     // silence unused parameter errors.
+    (void)data;
     (void)frameCounter;
     DestroyTask(taskID);
 }
@@ -1044,9 +1047,9 @@ TaskTransitionCallback AlwaysEndSelf(void)
 
 static TASK_TRANSITION_FN(EndIfValueCallback)
 {
-    if (GetTaskData(taskID, TASK_DATA_VALUE_CURRENT) == GetTaskData(taskID, TASK_DATA_VALUE_REQUIRED))
+    if (data[TASK_DATA_VALUE_CURRENT] == data[TASK_DATA_VALUE_REQUIRED])
     {
-        DestroyTask(taskID);
+        
     }
     else
     {
@@ -1064,7 +1067,7 @@ TaskTransitionCallback EndIfValue(const uint8_t taskID, const uint8_t value)
 
 static TASK_TRANSITION_FN(UnpauseMenuIfValueCallback)
 {
-    if (GetTaskData(taskID, TASK_DATA_VALUE_CURRENT) == GetTaskData(taskID, TASK_DATA_VALUE_REQUIRED))
+    if (data[TASK_DATA_VALUE_CURRENT] == data[TASK_DATA_VALUE_REQUIRED])
     {
         SetMenuInputActive(true);
         DestroyTask(taskID);
@@ -1086,6 +1089,7 @@ TaskTransitionCallback UnpauseMenuIfValue(const uint8_t taskID, const uint8_t va
 static TASK_METHOD_FN(ReenableMenuCallback)
 {
     // silence unused parameter errors.
+    (void)data;
     (void)frameCounter;
     (void)taskID;
     SetMenuInputActive(true);
@@ -1099,23 +1103,25 @@ TaskMethodCallback ReenableMenu(void)
 static TASK_METHOD_FN(Flash9SquareColorCallback)
 {
     (void)frameCounter;
+    (void)taskID;
 
-    // Toggle flash state (1 <-> 0)
-    const uint8_t flashState = GetTaskData(taskID, 6) ^ 1U;
-    SetTaskData(taskID, flashState, 6);
+    data[6] = !data[6];
+    // Increment counter for EndIfValue.
+    data[TASK_DATA_VALUE_CURRENT]++;
 
-    // Pick the color first so Draw9SquareColor is only called once
-    uint8_t color = flashState ? GetTaskData(taskID, 5) : GetTaskData(taskID, 4);
-
-    const uint8_t nextValue = GetTaskData(taskID, TASK_DATA_VALUE_CURRENT) + 1;
-    SetTaskData(taskID, nextValue, TASK_DATA_VALUE_CURRENT);
-
-    if (nextValue == GetTaskData(taskID, TASK_DATA_VALUE_REQUIRED))
+    if (data[TASK_DATA_VALUE_CURRENT] == data[TASK_DATA_VALUE_REQUIRED])
     {
-        color = GetTaskData(taskID, 7);
+        // Return to default colour without having to re-run onEntry.
+        Draw9SquareColor(data[7], data[0], data[1], data[2], data[3]);
     }
-
-    Draw9SquareColor(color, GetTaskData(taskID, 0), GetTaskData(taskID, 1), GetTaskData(taskID, 2), GetTaskData(taskID, 3));
+    else if (data[6] == 0)
+    {
+        Draw9SquareColor(data[4], data[0], data[1], data[2], data[3]);
+    }
+    else
+    {
+        Draw9SquareColor(data[5], data[0], data[1], data[2], data[3]);
+    }
 }
 
 TaskMethodCallback Flash9SquareColor(const uint8_t taskID, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen, const uint8_t color1, const uint8_t color2, const uint8_t defaultColor)
@@ -1142,23 +1148,25 @@ DEFINE_MENU_FN(Flash9SquareColorAndWait, const uint8_t x, const uint8_t y, const
 static TASK_METHOD_FN(FlashBoxColorCallback)
 {
     (void)frameCounter;
+    (void)taskID;
 
-    // Toggle flash state (1 <-> 0)
-    const uint8_t flashState = GetTaskData(taskID, 6) ^ 1U;
-    SetTaskData(taskID, flashState, 6);
+    data[6] = !data[6];
+    // Increment counter for EndIfValue.
+    data[TASK_DATA_VALUE_CURRENT]++;
 
-    // Pick the color first so Draw9SquareColor is only called once
-    uint8_t color = flashState ? GetTaskData(taskID, 5) : GetTaskData(taskID, 4);
-
-    const uint8_t nextValue = GetTaskData(taskID, TASK_DATA_VALUE_CURRENT) + 1;
-    SetTaskData(taskID, nextValue, TASK_DATA_VALUE_CURRENT);
-
-    if (nextValue == GetTaskData(taskID, TASK_DATA_VALUE_REQUIRED))
+    if (data[TASK_DATA_VALUE_CURRENT] == data[TASK_DATA_VALUE_REQUIRED])
     {
-        color = GetTaskData(taskID, 7);
+        // Return to default colour without having to re-run onEntry.
+        DrawC64ColorBox(data[7], data[0], data[1], data[2], data[3]);
     }
-
-    DrawC64ColorBox(color, GetTaskData(taskID, 0), GetTaskData(taskID, 1), GetTaskData(taskID, 2), GetTaskData(taskID, 3));
+    else if (data[6] == 0)
+    {
+        DrawC64ColorBox(data[4], data[0], data[1], data[2], data[3]);
+    }
+    else
+    {
+        DrawC64ColorBox(data[5], data[0], data[1], data[2], data[3]);
+    }
 }
 
 TaskMethodCallback FlashBoxColor(const uint8_t taskID, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen, const uint8_t color1, const uint8_t color2, const uint8_t defaultColor)

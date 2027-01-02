@@ -137,12 +137,9 @@ add_custom_command(
             -DNDEBUG
             -Oz
             -fshort-enums
-            # Used for debugging engine overhead code size.
-            #-Werror=enum-conversion
-            #-Wl,--print-gc-sections
-            #-fno-lto
-            # Default.
-            -flto
+            -Werror=enum-conversion
+            -Wl,--print-gc-sections
+            -fno-lto
             -ffunction-sections
             -mlto-zp=90
             ${GAME_INC_FLAGS}
