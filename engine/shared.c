@@ -89,35 +89,29 @@ SOA_POOL static MenuOptions menuOptions;
 SOA_POOL static uint8_t aabbHitPool[MAX_AABBS];
 SOA_POOL static char formattedStringBuffer[MAX_FORMATTED_STRING_SIZE];
 
-static uint8_t taskCount = 0;
-static bool isUpdating = false;
-static bool hasPendingDeletes = false;
-static bool hasBegunFirstScene = false;
-static bool clearAllDeferred = false;
+static volatile uint8_t taskCount = 0;
+static volatile bool isUpdating = false;
+static volatile bool hasPendingDeletes = false;
+static volatile bool hasBegunFirstScene = false;
+static volatile bool clearAllDeferred = false;
 
 static void (*onSceneUpdate)() = NULL;
 static void (*onScenePostRender)() = NULL;
 static void (*onSceneCleanup)() = NULL;
 
-static uint8_t aabbCount = 0;
-static uint8_t aabbHitCount = 0;
+static volatile uint8_t aabbCount = 0;
+static volatile uint8_t aabbHitCount = 0;
 
-static uint8_t menuOptionCount = 0;
-static uint8_t currentMenuOption = 0;
-static bool menuMoved = false;
+static volatile uint8_t menuOptionCount = 0;
+static volatile uint8_t currentMenuOption = 0;
+static volatile bool menuMoved = false;
+static volatile bool menuActive = true;
 
 
 
 /*----------------------------------------------------------
 *   GLOBAL VARIABLES
 *///--------------------------------------------------------
-
-DEFINE_MENU_LOCAL_PASS(x, uint8_t);
-DEFINE_MENU_LOCAL_PASS(y, uint8_t);
-DEFINE_MENU_LOCAL_PASS(length, uint8_t);
-DEFINE_MENU_LOCAL_PASS(height, uint8_t);
-DEFINE_MENU_LOCAL_PASS(color, uint8_t);
-DEFINE_MENU_LOCAL_PASS(chars, char*);
 
 
 
@@ -244,7 +238,7 @@ static void UpdateSprites(void)
 // Update menu now before the bottom of the screen shows up (let ai tick during screen fill).
 static void UpdateMenu(void)
 {
-    if (menuOptionCount == 0)
+    if ((menuOptionCount == 0) || (!menuActive))
     {
         // Prevent segmentation fault.
         return;
@@ -258,11 +252,9 @@ static void UpdateMenu(void)
             // Don't allow another input until the stick is returned to zero.
             return;
         }
-
-        // Respond next frame instead.
-        menuMoved = false;
-        return;
     }
+
+    menuMoved = false;
 
     // Used for a cancel check return later.
     uint8_t nextMenuOption = MENU_OPTION_NOWHERE;
@@ -287,19 +279,17 @@ static void UpdateMenu(void)
     // Doubles as a check if nothing was pressed.
     if (nextMenuOption != MENU_OPTION_NOWHERE)
     {
+        menuMoved = true;
         menuOptions.onLeave[currentMenuOption]();
-
         currentMenuOption = nextMenuOption;
-
         menuOptions.onEntry[nextMenuOption]();
     }
     else if (GetStickDown(C64_JOY_FIRE))
     {
+        menuMoved = true;
         // Do not allow switching at the same time as using fire.
         menuOptions.onSelected[currentMenuOption]();
     }
-
-    menuMoved = true;
 }
 
 
@@ -386,6 +376,11 @@ void RefreshMenu(void)
     {
         menuOptions.onLeave[i]();
     }
+}
+
+void SetMenuInputActive(const bool active)
+{
+    menuActive = active;
 }
 
 bool CheckAABBToPool(const uint8_t sweepingIndex, const uint8_t firstIndex, const uint8_t lastIndex)
@@ -956,7 +951,7 @@ void Draw9Square(const uint8_t* eightChars, const uint8_t color, const uint8_t x
     }
 }
 
-void Draw9SquareColors(const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen)
+void Draw9SquareColor(const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen)
 {
     // Don't waste time writing to similar corners.
     const uint8_t floorceilX = x + 1;
@@ -965,6 +960,11 @@ void Draw9SquareColors(const uint8_t color, const uint8_t x, const uint8_t y, co
     const uint8_t wallMax = y + yLen - 2;
     const uint8_t yCorner = wallMax + 1;
     const uint8_t xCorner = floorceilMax + 1;
+
+    SetColor(color, x, y);
+    SetColor(color, xCorner, y);
+    SetColor(color, x, yCorner);
+    SetColor(color, xCorner, yCorner);
 
     for (uint8_t xCursor = floorceilX; xCursor <= floorceilMax; xCursor++)
     {
@@ -986,7 +986,7 @@ DEFINE_MENU_FN(SetStringOptionColor, const uint8_t x, const uint8_t y, const uin
 
 DEFINE_MENU_FN(Set9SquareOptionColor, const uint8_t x, const uint8_t y, const uint8_t length, const uint8_t height, const uint8_t color)
 {
-    Draw9SquareColors(color, x, y, length, height);
+    Draw9SquareColor(color, x, y, length, height);
 }
 
 DEFINE_MENU_FN(DrawStringOption, const uint8_t x, const uint8_t y, const uint8_t length, const uint8_t height, const uint8_t color, const char* chars)
@@ -1003,7 +1003,7 @@ static TASK_READY_FN(WaitForFramesCallback)
 {
     // silence unused parameter errors.
     (void)taskID;
-    uint16_t targetFrames = (uint16_t)data[TASK_DATA_LENGTH - 2] | ((uint16_t)data[TASK_DATA_LENGTH - 1] << 8);
+    uint16_t targetFrames = (uint16_t)data[TASK_DATA_FRAMECOUNT_LO] | ((uint16_t)data[TASK_DATA_FRAMECOUNT_HI] << 8);
     return *frameCounter >= targetFrames;
 }
 
@@ -1013,8 +1013,8 @@ TaskReadyCallback WaitForFrames(const uint8_t taskID, const uint16_t frames)
     uint8_t lo = (uint8_t)(frames & 0xffU);
     uint8_t hi = (uint8_t)((frames >> 8) & 0xffU);
     // Let's put the data at the right side of the array so programmers have an easier time adding other data alongside.
-    SetTaskData(taskID, lo, TASK_DATA_LENGTH - 2);
-    SetTaskData(taskID, hi, TASK_DATA_LENGTH - 1);
+    SetTaskData(taskID, lo, TASK_DATA_FRAMECOUNT_LO);
+    SetTaskData(taskID, hi, TASK_DATA_FRAMECOUNT_HI);
     return WaitForFramesCallback;
 }
 
@@ -1043,4 +1043,149 @@ static TASK_TRANSITION_FN(AlwaysEndSelfCallback)
 TaskTransitionCallback AlwaysEndSelf(void)
 {
     return AlwaysEndSelfCallback;
+}
+
+static TASK_TRANSITION_FN(EndIfValueCallback)
+{
+    if (data[TASK_DATA_VALUE_CURRENT] == data[TASK_DATA_VALUE_REQUIRED])
+    {
+        
+    }
+    else
+    {
+        *frameCounter = 0;
+    }
+}
+
+TaskTransitionCallback EndIfValue(const uint8_t taskID, const uint8_t value)
+{
+    // Sit right next to frame counter for WaitForFrames.
+    SetTaskData(taskID, 0, TASK_DATA_VALUE_CURRENT);
+    SetTaskData(taskID, value, TASK_DATA_VALUE_REQUIRED);
+    return EndIfValueCallback;
+}
+
+static TASK_TRANSITION_FN(UnpauseMenuIfValueCallback)
+{
+    if (data[TASK_DATA_VALUE_CURRENT] == data[TASK_DATA_VALUE_REQUIRED])
+    {
+        SetMenuInputActive(true);
+        DestroyTask(taskID);
+    }
+    else
+    { 
+        *frameCounter = 0;
+    }
+}
+
+TaskTransitionCallback UnpauseMenuIfValue(const uint8_t taskID, const uint8_t value)
+{
+    // Sit right next to frame counter for WaitForFrames.
+    SetTaskData(taskID, 0, TASK_DATA_VALUE_CURRENT);
+    SetTaskData(taskID, value, TASK_DATA_VALUE_REQUIRED);
+    return UnpauseMenuIfValueCallback;
+}
+
+static TASK_METHOD_FN(ReenableMenuCallback)
+{
+    // silence unused parameter errors.
+    (void)data;
+    (void)frameCounter;
+    (void)taskID;
+    SetMenuInputActive(true);
+}
+
+TaskMethodCallback ReenableMenu(void)
+{
+    return ReenableMenuCallback;
+}
+
+static TASK_METHOD_FN(Flash9SquareColorCallback)
+{
+    (void)frameCounter;
+    (void)taskID;
+
+    data[6] = !data[6];
+    // Increment counter for EndIfValue.
+    data[TASK_DATA_VALUE_CURRENT]++;
+
+    if (data[TASK_DATA_VALUE_CURRENT] == data[TASK_DATA_VALUE_REQUIRED])
+    {
+        // Return to default colour without having to re-run onEntry.
+        Draw9SquareColor(data[7], data[0], data[1], data[2], data[3]);
+    }
+    else if (data[6] == 0)
+    {
+        Draw9SquareColor(data[4], data[0], data[1], data[2], data[3]);
+    }
+    else
+    {
+        Draw9SquareColor(data[5], data[0], data[1], data[2], data[3]);
+    }
+}
+
+TaskMethodCallback Flash9SquareColor(const uint8_t taskID, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen, const uint8_t color1, const uint8_t color2, const uint8_t defaultColor)
+{
+    // More optimal than it looks.
+    SetTaskData(taskID, x, 0);
+    SetTaskData(taskID, y, 1);
+    SetTaskData(taskID, xLen, 2);
+    SetTaskData(taskID, yLen, 3);
+    SetTaskData(taskID, color1, 4);
+    SetTaskData(taskID, color2, 5);
+    SetTaskData(taskID, 0, 6);   // "Current color switch"
+    SetTaskData(taskID, defaultColor, 7);
+    return Flash9SquareColorCallback;
+}
+
+DEFINE_MENU_FN(Flash9SquareColorAndWait, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen, const uint8_t color1, const uint8_t color2, const uint8_t framesEach, const uint8_t flashCount, const uint8_t defaultColor)
+{
+    SetMenuInputActive(false);
+    NEW_TASK(WaitForFrames(_task_id, framesEach), Flash9SquareColor(_task_id, x, y, xLen, yLen, color1, color2, defaultColor), UnpauseMenuIfValue(_task_id, flashCount))
+    END_NEW_TASK
+}
+
+static TASK_METHOD_FN(FlashBoxColorCallback)
+{
+    (void)frameCounter;
+    (void)taskID;
+
+    data[6] = !data[6];
+    // Increment counter for EndIfValue.
+    data[TASK_DATA_VALUE_CURRENT]++;
+
+    if (data[TASK_DATA_VALUE_CURRENT] == data[TASK_DATA_VALUE_REQUIRED])
+    {
+        // Return to default colour without having to re-run onEntry.
+        DrawC64ColorBox(data[7], data[0], data[1], data[2], data[3]);
+    }
+    else if (data[6] == 0)
+    {
+        DrawC64ColorBox(data[4], data[0], data[1], data[2], data[3]);
+    }
+    else
+    {
+        DrawC64ColorBox(data[5], data[0], data[1], data[2], data[3]);
+    }
+}
+
+TaskMethodCallback FlashBoxColor(const uint8_t taskID, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen, const uint8_t color1, const uint8_t color2, const uint8_t defaultColor)
+{
+    // More optimal than it looks.
+    SetTaskData(taskID, x, 0);
+    SetTaskData(taskID, y, 1);
+    SetTaskData(taskID, xLen, 2);
+    SetTaskData(taskID, yLen, 3);
+    SetTaskData(taskID, color1, 4);
+    SetTaskData(taskID, color2, 5);
+    SetTaskData(taskID, 0, 6);   // "Current color switch"
+    SetTaskData(taskID, defaultColor, 7);
+    return FlashBoxColorCallback;
+}
+
+DEFINE_MENU_FN(FlashBoxColorAndWait, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen, const uint8_t color1, const uint8_t color2, const uint8_t framesEach, const uint8_t flashCount, const uint8_t defaultColor)
+{
+    SetMenuInputActive(false);
+    NEW_TASK(WaitForFrames(_task_id, framesEach), FlashBoxColor(_task_id, x, y, xLen, yLen, color1, color2, defaultColor), UnpauseMenuIfValue(_task_id, flashCount))
+    END_NEW_TASK
 }

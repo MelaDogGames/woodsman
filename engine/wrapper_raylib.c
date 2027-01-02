@@ -551,6 +551,11 @@ bool GetStickDown(const C64StickCode stickCode)
     if (IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_KP_6))          current |= C64_JOY_RIGHT;
     if (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_Z) || IsKeyDown(KEY_KP_0))     current |= C64_JOY_FIRE;
 
+    if (stickCode == C64_JOY_NONE)
+    {
+        return current == C64_JOY_NONE;
+    }
+
     return (current & stickCode) == stickCode;
 }
 

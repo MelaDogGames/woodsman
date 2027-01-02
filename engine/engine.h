@@ -12,7 +12,7 @@
 // The max value is also a replacement for "return 0 on error/select all."  Theoretical maximum is 128.
 #define MAX_TASKS                 16
 // Task's temporary memory.  MUST BE POWER OF TWO FOR MAXIMUM SPEED
-#define TASK_DATA_LENGTH          4
+#define TASK_DATA_LENGTH          16
 // Maybe for sprite multiplexing in the future...
 #define MAX_SPRITES               8
 // For the AABB sweeping pool.
@@ -154,6 +154,8 @@ typedef int16_t Fraction196;
 */     
 #define DEFINE_MENU_FN(name, ...) \
     void name##_Actual(__VA_ARGS__)
+#define CALL_MENU_FN(name, ...) \
+    name##_Actual(__VA_ARGS__)
 // Get or set the variable so it gets passed to your menu option bind.  Used only in scope.
 #define MENU_LOCAL_PASS(name) name##_ForMenus
 /*
@@ -174,6 +176,15 @@ typedef int16_t Fraction196;
 #define TASK_METHOD_FN(name) void name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
 // Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
 #define TASK_TRANSITION_FN(name) void name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
+
+// Task data for frame comparison on WaitForFrames, not colliding with EndIfValue.
+#define TASK_DATA_FRAMECOUNT_HI TASK_DATA_LENGTH - 1
+// Task data for frame comparison on WaitForFrames, not colliding with EndIfValue.
+#define TASK_DATA_FRAMECOUNT_LO TASK_DATA_LENGTH - 2
+// Task data for what value it must be, for EndIfValue, not colliding with WaitForFrames.
+#define TASK_DATA_VALUE_REQUIRED TASK_DATA_LENGTH - 3
+// Task data for what value it currently is in EndIfValue, not colliding with WaitForFrames.  Task Methods should update this.
+#define TASK_DATA_VALUE_CURRENT TASK_DATA_LENGTH - 4
 
 // Used for defining AABBS with the correct coordinate formatting.  X steps in 2 not 1.
 #define SPRITE_HALFRES_X(val) ((val) >> 1)
@@ -241,20 +252,13 @@ typedef int16_t Fraction196;
 *   Global variables.
 *///--------------------------------------------------------
 
-// Used for text and nine square built in menu functions.
-
-extern DEFINE_MENU_LOCAL_PASS(x, uint8_t);
-extern DEFINE_MENU_LOCAL_PASS(y, uint8_t);
-extern DEFINE_MENU_LOCAL_PASS(length, uint8_t);
-extern DEFINE_MENU_LOCAL_PASS(height, uint8_t);
-extern DEFINE_MENU_LOCAL_PASS(color, uint8_t);
-extern DEFINE_MENU_LOCAL_PASS(chars, char*);
-
 
 
 /*----------------------------------------------------------
 *   Shared API Functions
 *///--------------------------------------------------------
+
+// TODO: See how many bytes of RAM can be saved in tradeoff for cycles to spend by making bool flags instead of copied variants.
 
 // Menus are static sized and don't support dynamic removal.  Disable them in their functions instead.
 
@@ -275,6 +279,8 @@ void CleanMenu(void);
 void SetMenuOption(const uint8_t index);
 // Cause all menu options to fire leave so graphics can be updated.
 void RefreshMenu(void);
+// Forcibly ignore input for a moment.
+void SetMenuInputActive(const bool active);
 
 /*
 * Since it's very unoptimal for us to constantly check the status of things,
@@ -473,7 +479,7 @@ void RestoreCharImage(const uint8_t x, const uint8_t y, const uint8_t xLen, cons
 // Draw a nine square using only 8 characters.
 void Draw9Square(const uint8_t* eightChars, const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
 // Only draw in the nine square zone of a rectangle.  Avoids wasting time skipping the middle.
-void Draw9SquareColors(const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
+void Draw9SquareColor(const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
 
 
 
@@ -601,6 +607,19 @@ void OnGameCleanup(void);
 // REQUIRED IN ONGAMESTART.  Switch the current scene callbacks, by first cleaning up the old one.
 void SwitchScene(void (*start)(void), void (*update)(void), void (*postRender)(void), void (*cleanup)(void));
 
+
+
+/*----------------------------------------------------------
+*   Built-in Callbacks Builders.
+*///--------------------------------------------------------
+
+// Blink a menu 9 square a specific color.
+DEFINE_MENU_FN(Flash9SquareColorAndWait, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen, const uint8_t color1, const uint8_t color2, const uint8_t framesEach, const uint8_t flashCount, const uint8_t defaultColor);
+// Blink a menu box a specific color.
+DEFINE_MENU_FN(FlashBoxColorAndWait, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen, const uint8_t color1, const uint8_t color2, const uint8_t framesEach, const uint8_t flashCount, const uint8_t defaultColor);
+
+// NOTE: Bind these with your specified parameters.
+
 // Set a string's colour for your menu option.
 DEFINE_MENU_FN(SetStringOptionColor, const uint8_t x, const uint8_t y, const uint8_t length, const uint8_t height, const uint8_t color);
 // Set a nine square's colour for your menu option.
@@ -609,12 +628,6 @@ DEFINE_MENU_FN(Set9SquareOptionColor, const uint8_t x, const uint8_t y, const ui
 DEFINE_MENU_FN(DrawStringOption, const uint8_t x, const uint8_t y, const uint8_t length, const uint8_t height, const uint8_t color, const char* chars);
 // Set a nine square for your menu option.
 DEFINE_MENU_FN(Draw9SquareOption, const uint8_t x, const uint8_t y, const uint8_t length, const uint8_t height, const uint8_t color, const char* chars);
-
-
-
-/*----------------------------------------------------------
-*   Built-in Callbacks Builders.
-*///--------------------------------------------------------
 
 // NOTE: These are builders, not the FN's themselves.  Those get wrapped.
 
@@ -625,17 +638,17 @@ TaskReadyCallback WaitForFrames(const uint8_t taskID, const uint16_t frames);
 TaskTransitionCallback NeverEndSelf(void);
 // Common transition.  Pass into transition of QueueTask().
 TaskTransitionCallback AlwaysEndSelf(void);
+// Common transition.  Pass into transition of QueueTask().  Leaves if data[TASK_DATA_LENGTH - 3] is equal to value stored at data[TASK_DATA_LENGTH - 4].
+TaskTransitionCallback EndIfValue(const uint8_t taskID, const uint8_t value);
+// Common transition.  Pass into transition of QueueTask().  Unpauses menu input if data[TASK_DATA_LENGTH - 3] is equal to value stored at data[TASK_DATA_LENGTH - 4].
+TaskTransitionCallback UnpauseMenuIfValue(const uint8_t taskID, const uint8_t value);
 
-// It is possible for the programmer to create their own static binds of the FNs if they want to though.
-
-// Note: Using MENU_LOCAL_PASS like this means to call it in your menu building, you need to MENU_LOCAL_PASS(name) = 0; etc.
-static BIND_MENU_OPTION(SetStringOptionColor, SetStringOptionColor, MENU_LOCAL_PASS(x), MENU_LOCAL_PASS(y), MENU_LOCAL_PASS(length), MENU_LOCAL_PASS(height), MENU_LOCAL_PASS(color));
-// Note: Using MENU_LOCAL_PASS like this means to call it in your menu building, you need to MENU_LOCAL_PASS(name) = 0; etc.
-static BIND_MENU_OPTION(Set9SquareOptionColor, Set9SquareOptionColor, MENU_LOCAL_PASS(x), MENU_LOCAL_PASS(y), MENU_LOCAL_PASS(length), MENU_LOCAL_PASS(height), MENU_LOCAL_PASS(color));
-// Note: Using MENU_LOCAL_PASS like this means to call it in your menu building, you need to MENU_LOCAL_PASS(name) = 0; etc.
-static BIND_MENU_OPTION(DrawStringOption, DrawStringOption, MENU_LOCAL_PASS(x), MENU_LOCAL_PASS(y), MENU_LOCAL_PASS(length), MENU_LOCAL_PASS(height), MENU_LOCAL_PASS(color), MENU_LOCAL_PASS(chars));
-// Note: Using MENU_LOCAL_PASS like this means to call it in your menu building, you need to MENU_LOCAL_PASS(name) = 0; etc.
-static BIND_MENU_OPTION(Draw9SquareOption, Draw9SquareOption, MENU_LOCAL_PASS(x), MENU_LOCAL_PASS(y), MENU_LOCAL_PASS(length), MENU_LOCAL_PASS(height), MENU_LOCAL_PASS(color), MENU_LOCAL_PASS(chars));
+// Common wait task after selection on a menu
+TaskMethodCallback ReenableMenu(void);
+// Common wait task after selection on a menu. 
+TaskMethodCallback Flash9SquareColor(const uint8_t taskID, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen, const uint8_t color1, const uint8_t color2, const uint8_t defaultColor);
+// Common wait task after selection on a menu. 
+TaskMethodCallback FlashBoxColor(const uint8_t taskID, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen, const uint8_t color1, const uint8_t color2, const uint8_t defaultColor);
 
 
 #endif // FRAMEWORK_H
