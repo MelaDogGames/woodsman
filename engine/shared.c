@@ -123,6 +123,7 @@ static void CompactTask(const uint8_t taskID)
 {
     const uint8_t topTaskID = --taskCount;
 
+    // Task array is empty.
     if (topTaskID == taskID)
     {
         return;
@@ -155,7 +156,6 @@ static void UpdateTasks(void)
 
         // Thanks to initialTaskCount, we can do this without having to check if it's fresh first.
         taskPool.frameCounter[currentTask]++;
-        
         uint16_t* frameCounter = &(taskPool.frameCounter[currentTask]);
 
         // Cache

@@ -41,46 +41,6 @@
 #define ENTIRE_SCREEN         1000
 
 
-//TODO: consider enuming.
-#define C64_BLACK             0x00
-#define C64_WHITE             0x01
-#define C64_RED               0x02
-#define C64_CYAN              0x03
-#define C64_PURPLE            0x04
-#define C64_GREEN             0x05
-#define C64_BLUE              0x06
-#define C64_YELLOW            0x07
-#define C64_ORANGE            0x08
-#define C64_BROWN             0x09
-#define C64_LIGHTRED          0x0A
-#define C64_GRAY1             0x0B
-#define C64_GRAY2             0x0C
-#define C64_LIGHTGREEN        0x0D
-#define C64_LIGHTBLUE         0x0E
-#define C64_GRAY3             0x0F
-// Multicolor characters actually use the first 8 in the palette.
-#define C64_MCBLACK           0x08
-#define C64_MCWHITE           0x09
-#define C64_MCRED             0x0A
-#define C64_MCCYAN            0x0B
-#define C64_MCPURPLE          0x0C
-#define C64_MCGREEN           0x0D
-#define C64_MCBLUE            0x0E
-#define C64_MCYELLOW          0x0F
-
-// Indices on the eightChars array for a 9 square image (the middle is always empty)
-
-#define EIGHT_CHARS_TOP_LEFT        0
-#define EIGHT_CHARS_TOP_RIGHT       1
-#define EIGHT_CHARS_BOTTOM_LEFT     2
-#define EIGHT_CHARS_BOTTOM_RIGHT    3
-#define EIGHT_CHARS_TOP             4
-#define EIGHT_CHARS_BOTTOM          5
-#define EIGHT_CHARS_LEFT            6
-#define EIGHT_CHARS_RIGHT           7
-
-
-
 
 /*----------------------------------------------------------
 *   Typedefs
@@ -101,6 +61,8 @@ typedef struct
     uint8_t y1;
 } AABB;
 
+//TODO: enforce enum parameters to stop missteps if you try using x when it's supposed to be color.
+
 // The only keycodes we needed for Woodsman.  Add more if you need more.
 typedef enum 
 {
@@ -118,6 +80,48 @@ typedef enum
     C64_JOY_RIGHT = 0x08,
     C64_JOY_FIRE = 0x10
 } C64StickCode;
+
+// Cross compat with raylib.
+typedef enum {
+    C64_BLACK       = 0x00,
+    C64_WHITE       = 0x01,
+    C64_RED         = 0x02,
+    C64_CYAN        = 0x03,
+    C64_PURPLE      = 0x04,
+    C64_GREEN       = 0x05,
+    C64_BLUE        = 0x06,
+    C64_YELLOW      = 0x07,
+    C64_ORANGE      = 0x08,
+    C64_BROWN       = 0x09,
+    C64_LIGHTRED    = 0x0A,
+    C64_GRAY1       = 0x0B,
+    C64_GRAY2       = 0x0C,
+    C64_LIGHTGREEN  = 0x0D,
+    C64_LIGHTBLUE   = 0x0E,
+    C64_GRAY3       = 0x0F,
+
+    // Multicolor characters actually use the first 8 in the palette.
+    C64_MCBLACK     = 0x08,
+    C64_MCWHITE     = 0x09,
+    C64_MCRED       = 0x0A,
+    C64_MCCYAN      = 0x0B,
+    C64_MCPURPLE    = 0x0C,
+    C64_MCGREEN     = 0x0D,
+    C64_MCBLUE      = 0x0E,
+    C64_MCYELLOW    = 0x0F
+} C64Color;
+
+// Indices on the eightChars array for a 9 square image (the middle is always empty)
+typedef enum {
+    EIGHT_CHARS_TOP_LEFT     = 0,
+    EIGHT_CHARS_TOP_RIGHT    = 1,
+    EIGHT_CHARS_BOTTOM_LEFT  = 2,
+    EIGHT_CHARS_BOTTOM_RIGHT = 3,
+    EIGHT_CHARS_TOP          = 4,
+    EIGHT_CHARS_BOTTOM       = 5,
+    EIGHT_CHARS_LEFT         = 6,
+    EIGHT_CHARS_RIGHT        = 7
+} EightCharsIndex;
 
 typedef bool TaskReadyFn(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter);
 typedef void TaskMethodFn(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter);

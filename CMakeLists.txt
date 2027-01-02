@@ -135,8 +135,12 @@ add_custom_command(
     OUTPUT "${GAME_RAW_PRG}"
     COMMAND "${LLVM_MOS_CLANG}"
             -DNDEBUG
-            -Os
-            -flto
+            -Oz
+            -fshort-enums
+            -Werror=enum-conversion
+            -Wl,--print-gc-sections
+            -fno-lto
+            -ffunction-sections
             -mlto-zp=90
             ${GAME_INC_FLAGS}
             -T "${CMAKE_SOURCE_DIR}/game/link.ld"

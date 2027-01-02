@@ -240,30 +240,20 @@ void SceneOne_OnUpdate(void)
             const uint8_t hitCount = GetAABBHitCount();
             for (uint8_t h = 0; h < hitCount; h++)
             {
+                Fraction196 vy = GetSpriteVelocityY(s);
+                Fraction196 vx = GetSpriteVelocityX(s);
                 switch (GetAABBIndexFromHit(h))
                 {
                     case AABB_BORDER_TOP_INDEX:
-                    {
-                        Fraction196 vy = GetSpriteVelocityY(s);
-                        if (vy < 0) SetSpriteVelocityY(s, -vy);
-                        break;
-                    }
                     case AABB_BORDER_BOTTOM_INDEX:
                     {
-                        Fraction196 vy = GetSpriteVelocityY(s);
-                        if (vy > 0) SetSpriteVelocityY(s, -vy);
+                        SetSpriteVelocityY(s, -vy);
                         break;
                     }
                     case AABB_BORDER_LEFT_INDEX:
-                    {
-                        Fraction196 vx = GetSpriteVelocityX(s);
-                        if (vx < 0) SetSpriteVelocityX(s, -vx);
-                        break;
-                    }
                     case AABB_BORDER_RIGHT_INDEX:
                     {
-                        Fraction196 vx = GetSpriteVelocityX(s);
-                        if (vx > 0) SetSpriteVelocityX(s, -vx);
+                        SetSpriteVelocityX(s, -vx);
                         break;
                     }
                 }
