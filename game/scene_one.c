@@ -190,7 +190,7 @@ void SceneOne_OnStart(void)
     AddAABBToPool(MAKE_AABB(SPRITE_HALFRES_X(24), SPLIT_LINE, SPRITE_HALFRES_X(24 + 320 - 1), 255)); // AABB_BORDER_BOTTOM_INDEX
 
     // Stops sprites showing up in the old position for a partial frame.
-    NEW_TASK(WaitForFrames(_task_id, 1), &ReenableSprites, AlwaysEndSelf()) 
+    NEW_TASK(WaitForFrames(_task_id, 1), ReenableSprites, AlwaysEndSelf()) 
     // No data setup to do.
     END_NEW_TASK;
 }
@@ -220,7 +220,7 @@ void SceneOne_OnUpdate(void)
     {
         SetVICCharsEnabled(false);
         SetBorderColor(C64_BLACK);
-        SwitchScene(&SceneTwo_OnStart, &SceneTwo_OnUpdate, &SceneTwo_OnPostRender, &SceneTwo_OnCleanup);
+        SwitchScene(SceneTwo_OnStart, SceneTwo_OnUpdate, SceneTwo_OnPostRender, SceneTwo_OnCleanup);
     }
 
     // ROLL YOUR OWN COLLISIONS.

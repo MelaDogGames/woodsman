@@ -7,7 +7,7 @@
 */
 
 /*----------------------------------------------------------
-*   LINKED FUNCTIONS
+*   EXTERNAL FUNCTIONS
 *///--------------------------------------------------------
 
 extern void OnPlatformStart(void);
@@ -82,6 +82,13 @@ typedef struct
 *   INTERNAL VARIABLES
 *///--------------------------------------------------------
 
+SOA_POOL static SmoothSprites smoothSprites;
+SOA_POOL static TaskPool taskPool;
+SOA_POOL static AABBSweepingPool aabbSweepingPool;
+SOA_POOL static MenuOptions menuOptions;
+SOA_POOL static uint8_t aabbHitPool[MAX_AABBS];
+SOA_POOL static char formattedStringBuffer[MAX_FORMATTED_STRING_SIZE];
+
 static uint8_t taskCount = 0;
 static bool isUpdating = false;
 static bool hasPendingDeletes = false;
@@ -99,12 +106,19 @@ static uint8_t menuOptionCount = 0;
 static uint8_t currentMenuOption = 0;
 static bool menuMoved = false;
 
-SOA_POOL static SmoothSprites smoothSprites;
-SOA_POOL static TaskPool taskPool;
-SOA_POOL static AABBSweepingPool aabbSweepingPool;
-SOA_POOL static MenuOptions menuOptions;
-SOA_POOL static uint8_t aabbHitPool[MAX_AABBS];
-SOA_POOL static char formattedStringBuffer[MAX_FORMATTED_STRING_SIZE];
+
+
+/*----------------------------------------------------------
+*   GLOBAL VARIABLES
+*///--------------------------------------------------------
+
+DEFINE_MENU_LOCAL_PASS(x, uint8_t);
+DEFINE_MENU_LOCAL_PASS(y, uint8_t);
+DEFINE_MENU_LOCAL_PASS(length, uint8_t);
+DEFINE_MENU_LOCAL_PASS(height, uint8_t);
+DEFINE_MENU_LOCAL_PASS(color, uint8_t);
+DEFINE_MENU_LOCAL_PASS(chars, char*);
+
 
 
 /*----------------------------------------------------------
@@ -868,6 +882,70 @@ void RestoreCharImage(const uint8_t x, const uint8_t y, const uint8_t xLen, cons
             RestoreChar(xCursor, yCursor);
         }
     }
+}
+
+// Note again: no centers!
+void Draw9Square(const uint8_t* eightChars, const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen)
+{
+    // Draw colours first to save register spills.
+    Draw9SquareColors(color, x, y, xLen, yLen);
+
+    // Don't waste time writing to similar corners.
+    const uint8_t floorceilX = x + 1;
+    const uint8_t floorceilMax = x + xLen - 2;
+    const uint8_t wallY = y + 1;
+    const uint8_t wallMax = y + yLen - 2;
+    const uint8_t yCorner = wallMax + 1;
+    const uint8_t xCorner = floorceilMax + 1;
+
+    SetChar(eightChars[EIGHT_CHARS_TOP_LEFT], x, y);
+    SetChar(eightChars[EIGHT_CHARS_TOP_RIGHT], xCorner, y);
+    SetChar(eightChars[EIGHT_CHARS_BOTTOM_LEFT], x, yCorner);
+    SetChar(eightChars[EIGHT_CHARS_BOTTOM_RIGHT], xCorner, yCorner);
+
+    for (uint8_t xCursor = floorceilX; xCursor <= floorceilMax; xCursor++)
+    {
+        SetChar(eightChars[EIGHT_CHARS_TOP], xCursor, y);
+        SetChar(eightChars[EIGHT_CHARS_BOTTOM], xCursor, yCorner);
+    }
+
+    for (uint8_t yCursor = wallY; yCursor <= wallMax; yCursor++)
+    {
+        SetChar(eightChars[EIGHT_CHARS_LEFT], x, yCursor);
+        SetChar(eightChars[EIGHT_CHARS_RIGHT], xCorner, yCursor);
+    }
+}
+
+void Draw9SquareColors(const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen)
+{
+    // Don't waste time writing to similar corners.
+    const uint8_t wallY = y + 1;
+    const uint8_t wallHeight = yLen - 2;
+
+    DrawC64ColorBox(color, x, y, xLen, 1);                      // Top bar (full width)
+    DrawC64ColorBox(color, x, y + yLen - 1, xLen, 1);         // Bottom bar (full width)
+    DrawC64ColorBox(color, x, wallY, 1, wallHeight);              // Left wall (inner)
+    DrawC64ColorBox(color, x + xLen - 1, wallY, 1, wallHeight); // Right wall (inner)
+}
+
+DEFINE_MENU_FN(SetStringOptionColor, const uint8_t x, const uint8_t y, const uint8_t length, const uint8_t height, const uint8_t color)
+{
+    DrawC64ColorBox(color, x, y, length, height);
+}
+
+DEFINE_MENU_FN(Set9SquareOptionColor, const uint8_t x, const uint8_t y, const uint8_t length, const uint8_t height, const uint8_t color)
+{
+    Draw9SquareColors(color, x, y, length, height);
+}
+
+DEFINE_MENU_FN(DrawStringOption, const uint8_t x, const uint8_t y, const uint8_t length, const uint8_t height, const uint8_t color, const char* chars)
+{
+    DrawC64String(chars, color, x, y, length, height);
+}
+
+DEFINE_MENU_FN(Draw9SquareOption, const uint8_t x, const uint8_t y, const uint8_t length, const uint8_t height, const uint8_t color, const char* chars)
+{
+    Draw9Square((uint8_t*)chars, color, x, y, length, height);
 }
 
 static TASK_READY_FN(WaitForFramesCallback)

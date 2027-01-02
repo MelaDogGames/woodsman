@@ -40,6 +40,8 @@
 // Used by FillScreen to do everything, not just a playfield section.
 #define ENTIRE_SCREEN         1000
 
+
+//TODO: consider enuming.
 #define C64_BLACK             0x00
 #define C64_WHITE             0x01
 #define C64_RED               0x02
@@ -65,6 +67,18 @@
 #define C64_MCGREEN           0x0D
 #define C64_MCBLUE            0x0E
 #define C64_MCYELLOW          0x0F
+
+// Indices on the eightChars array for a 9 square image (the middle is always empty)
+
+#define EIGHT_CHARS_TOP_LEFT        0
+#define EIGHT_CHARS_TOP_RIGHT       1
+#define EIGHT_CHARS_BOTTOM_LEFT     2
+#define EIGHT_CHARS_BOTTOM_RIGHT    3
+#define EIGHT_CHARS_TOP             4
+#define EIGHT_CHARS_BOTTOM          5
+#define EIGHT_CHARS_LEFT            6
+#define EIGHT_CHARS_RIGHT           7
+
 
 
 
@@ -127,6 +141,32 @@ typedef int16_t Fraction196;
 
 // Used by the menu system to denote that the direction selected will not change the selection.
 #define MENU_OPTION_NOWHERE 255
+
+/*
+* Define variables that will be used by menus only.  Syntaxed so intention is clearly not for gameplay.  
+* Allows preceding static and extern so you can link globals between translation units.
+*/ 
+#define DEFINE_MENU_LOCAL_PASS(name, type) type name##_ForMenus
+/*
+* Define the actual function to be wrapped in voids, so you can variate the values.
+* Follow with your own {} for implementation or ; for prototypes.
+* Allows preceding static.
+*/     
+#define DEFINE_MENU_FN(name, ...) \
+    void name##_Actual(__VA_ARGS__)
+// Get or set the variable so it gets passed to your menu option bind.  Used only in scope.
+#define MENU_LOCAL_PASS(name) name##_ForMenus
+/*
+* Creates a specific void(void) wrapper bound to custom values.
+* Leave ... blank if void.
+* Allows preceding static for header usage, or C files it shouldn't escape from.
+* wrapperName is a new name so that you can create multiple fixed binds for the same function.
+*/   
+#define BIND_MENU_OPTION(wrapperName, name, ...) \
+    void wrapperName(void) \
+    { \
+        name##_Actual(__VA_ARGS__); \
+    }
 
 // Easily spin up a callback without nasty syntax repetition.  Remember to make static for maximum speed.
 #define TASK_READY_FN(name) bool name(uint8_t* data, const uint8_t taskID, uint16_t* frameCounter)
@@ -194,6 +234,21 @@ typedef int16_t Fraction196;
 // The programmer can do whatever else needed to _task_id in here but they probably shouldn't.
 #define END_NEW_TASK \
     }
+
+
+
+/*----------------------------------------------------------
+*   Global variables.
+*///--------------------------------------------------------
+
+// Used for text and nine square built in menu functions.
+
+extern DEFINE_MENU_LOCAL_PASS(x, uint8_t);
+extern DEFINE_MENU_LOCAL_PASS(y, uint8_t);
+extern DEFINE_MENU_LOCAL_PASS(length, uint8_t);
+extern DEFINE_MENU_LOCAL_PASS(height, uint8_t);
+extern DEFINE_MENU_LOCAL_PASS(color, uint8_t);
+extern DEFINE_MENU_LOCAL_PASS(chars, char*);
 
 
 
@@ -414,6 +469,11 @@ void PushCharImageToSwap(const uint8_t x, const uint8_t y, const uint8_t xLen, c
 // Pop an entire image from swap.  Very useful for restoring the background an image got placed on.  Costs twice as much as DrawCharImage.
 void RestoreCharImage(const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
 
+// Draw a nine square using only 8 characters.
+void Draw9Square(const uint8_t* eightChars, const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
+// Only draw in the nine square zone of a rectangle.  Avoids wasting time skipping the middle.
+void Draw9SquareColors(const uint8_t color, const uint8_t x, const uint8_t y, const uint8_t xLen, const uint8_t yLen);
+
 
 
 /*----------------------------------------------------------
@@ -540,11 +600,22 @@ void OnGameCleanup(void);
 // REQUIRED IN ONGAMESTART.  Switch the current scene callbacks, by first cleaning up the old one.
 void SwitchScene(void (*start)(void), void (*update)(void), void (*postRender)(void), void (*cleanup)(void));
 
+// Set a string's colour for your menu option.
+DEFINE_MENU_FN(SetStringOptionColor, const uint8_t x, const uint8_t y, const uint8_t length, const uint8_t height, const uint8_t color);
+// Set a nine square's colour for your menu option.
+DEFINE_MENU_FN(Set9SquareOptionColor, const uint8_t x, const uint8_t y, const uint8_t length, const uint8_t height, const uint8_t color);
+// Set a string for your menu option.
+DEFINE_MENU_FN(DrawStringOption, const uint8_t x, const uint8_t y, const uint8_t length, const uint8_t height, const uint8_t color, const char* chars);
+// Set a nine square for your menu option.
+DEFINE_MENU_FN(Draw9SquareOption, const uint8_t x, const uint8_t y, const uint8_t length, const uint8_t height, const uint8_t color, const char* chars);
+
 
 
 /*----------------------------------------------------------
-*   Built-in Task Callbacks
+*   Built-in Callbacks Builders.
 *///--------------------------------------------------------
+
+// NOTE: These are builders, not the FN's themselves.  Those get wrapped.
 
 // Common ready.  Pass into ready of QueueTask().
 TaskReadyCallback WaitForFrames(const uint8_t taskID, const uint16_t frames);
@@ -553,6 +624,17 @@ TaskReadyCallback WaitForFrames(const uint8_t taskID, const uint16_t frames);
 TaskTransitionCallback NeverEndSelf(void);
 // Common transition.  Pass into transition of QueueTask().
 TaskTransitionCallback AlwaysEndSelf(void);
+
+// It is possible for the programmer to create their own static binds of the FNs if they want to though.
+
+// Note: Using MENU_LOCAL_PASS like this means to call it in your menu building, you need to MENU_LOCAL_PASS(name) = 0; etc.
+static BIND_MENU_OPTION(SetStringOptionColor, SetStringOptionColor, MENU_LOCAL_PASS(x), MENU_LOCAL_PASS(y), MENU_LOCAL_PASS(length), MENU_LOCAL_PASS(height), MENU_LOCAL_PASS(color));
+// Note: Using MENU_LOCAL_PASS like this means to call it in your menu building, you need to MENU_LOCAL_PASS(name) = 0; etc.
+static BIND_MENU_OPTION(Set9SquareOptionColor, Set9SquareOptionColor, MENU_LOCAL_PASS(x), MENU_LOCAL_PASS(y), MENU_LOCAL_PASS(length), MENU_LOCAL_PASS(height), MENU_LOCAL_PASS(color));
+// Note: Using MENU_LOCAL_PASS like this means to call it in your menu building, you need to MENU_LOCAL_PASS(name) = 0; etc.
+static BIND_MENU_OPTION(DrawStringOption, DrawStringOption, MENU_LOCAL_PASS(x), MENU_LOCAL_PASS(y), MENU_LOCAL_PASS(length), MENU_LOCAL_PASS(height), MENU_LOCAL_PASS(color), MENU_LOCAL_PASS(chars));
+// Note: Using MENU_LOCAL_PASS like this means to call it in your menu building, you need to MENU_LOCAL_PASS(name) = 0; etc.
+static BIND_MENU_OPTION(Draw9SquareOption, Draw9SquareOption, MENU_LOCAL_PASS(x), MENU_LOCAL_PASS(y), MENU_LOCAL_PASS(length), MENU_LOCAL_PASS(height), MENU_LOCAL_PASS(color), MENU_LOCAL_PASS(chars));
 
 
 #endif // FRAMEWORK_H
